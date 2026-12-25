@@ -2,7 +2,9 @@
 from fetch_police_data import (MCAP_FEED_URL, GOOGLE_NEWS_RSS_URL, MEDIA, CC0,
     build_search_lanes, fetch_rss, parse_feed_xml, parse_rss, news_image)
 from collections import Counter
-import json
+import json, re
+from xml.etree import ElementTree
+from html.entities import html5
 
 def diagnose():
     lanes=build_search_lanes()
@@ -11,6 +13,7 @@ def diagnose():
         targets.append((label,GOOGLE_NEWS_RSS_URL,{"q":lane["query"],"hl":"ja","gl":"JP","ceid":"JP:ja"},"【防犯ニュース】"))
     total=Counter()
     for label,url,params,prefix in targets:
+        xml=""
         try:
             xml=fetch_rss(url,params)
             items=parse_feed_xml(xml).findall(".//item")
@@ -29,6 +32,15 @@ def diagnose():
         except Exception as exc:
             total["failed_sources"]+=1
             print(label,"ERROR",type(exc).__name__)
+            if isinstance(exc,ElementTree.ParseError):
+                clean=re.sub(r"<!\[CDATA\[.*?\]\]>|<!--.*?-->|<\?.*?\?>","",xml,flags=re.S)
+                names=re.findall(r"&([A-Za-z][A-Za-z0-9]+);",clean)
+                unknown=sum(name not in {"amp","lt","gt","apos","quot"} and name+";" not in html5 for name in names)
+                print(label,"XML_ERROR",json.dumps({"code":exc.code,"position":exc.position,
+                    "message":str(exc),"doctype":bool(re.search(r"<!DOCTYPE|<!ENTITY",xml,re.I)),
+                    "unknown_entity_count":unknown,
+                    "bare_ampersand_count":len(re.findall(r"&(?![A-Za-z][A-Za-z0-9]+;|#(?:[0-9]+|x[0-9a-fA-F]+);)",clean)),
+                    "xml_length":len(xml)}))
     print("NEWS_IMAGE_DIAGNOSTIC_TOTAL",json.dumps(dict(total),sort_keys=True))
     if not total["successful_sources"]:
         raise SystemExit(1)

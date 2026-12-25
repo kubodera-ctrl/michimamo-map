@@ -2,7 +2,7 @@ name: Read-only news image diagnostic
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/news_image_diagnostic.yml']
+    paths: ['.github/workflows/news_image_diagnostic.yml', 'diagnose_news_images.py']
   workflow_dispatch:
 permissions:
   contents: read
