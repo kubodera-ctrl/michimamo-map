@@ -236,15 +236,44 @@ def geocode_address(address: str):
     return None, None
 
 
+def backfill_news_image(supabase, spot: dict, rows: list[dict]) -> bool:
+    """Backfill only a single, exact, public, system-owned RSS record.
+    The photo comes exclusively from the rights-checked RSS parser. Never
+    modify another publisher's record, user post, or an existing image.
+    The predicates are repeated on UPDATE to protect concurrent changes.
+    """
+    if not spot.get("image_url") or spot.get("category") != "official" or len(rows) != 1:
+        return False
+    row = rows[0]
+    keys = ("title", "comment", "address", "category")
+    if (not row.get("id") or row.get("created_by") is not None
+            or row.get("is_hidden") is not False or row.get("image_url") not in (None, "")
+            or any(row.get(key) != spot.get(key) for key in keys)):
+        return False
+    query = supabase.table("spots").update({"image_url": spot["image_url"]}).eq("id", row["id"])
+    for key in keys:
+        query = query.eq(key, spot[key])
+    query = query.is_("created_by", "null").eq("is_hidden", False)
+    query = query.is_("image_url", "null") if row["image_url"] is None else query.eq("image_url", "")
+    result = query.execute()
+    return len(result.data or []) == 1
+
+
 def main() -> None:
     supabase = get_supabase()
     cleanup_old_official_spots(supabase)
     raw_spots = fetch_safety_news()
     print(f"🔍 合計 {len(raw_spots)} 件の事案を抽出。座標変換を開始します...")
-    added_count = image_count = insert_errors = 0
+    added_count = image_count = backfilled_count = insert_errors = 0
     for spot in raw_spots:
-        existing = supabase.table("spots").select("id").eq("title", spot["title"]).limit(1).execute()
+        columns = "id,title,comment,address,category,created_by,is_hidden,image_url" if spot.get("image_url") else "id"
+        existing = supabase.table("spots").select(columns).eq("title", spot["title"]).limit(2 if spot.get("image_url") else 1).execute()
         if existing.data:
+            try:
+                backfilled_count += int(backfill_news_image(supabase, spot, existing.data))
+            except Exception as exc:
+                insert_errors += 1
+                print(f"画像追記失敗: {type(exc).__name__}")
             continue
         lat, lng = geocode_address(spot["address"])
         if lat is None or lng is None:
@@ -258,7 +287,7 @@ def main() -> None:
         except Exception as exc:
             insert_errors += 1
             print(f"❌ 登録失敗: {spot['title'][:30]}: {exc}")
-    print(f"🎉 処理完了: 新規 {added_count} 件（画像付き {image_count} 件） / 登録失敗 {insert_errors} 件")
+    print(f"🎉 処理完了: 新規 {added_count} 件（画像付き {image_count} 件） / 既存記事の画像追記 {backfilled_count} 件 / 登録失敗 {insert_errors} 件")
     if insert_errors:
         raise RuntimeError(f"{insert_errors}件のデータベース登録に失敗しました")
 

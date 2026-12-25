@@ -1,0 +1,25 @@
+name: Read-only news image diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/news_image_diagnostic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: news-image-diagnostic
+  cancel-in-progress: false
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+      - run: python -m pip install requests
+      - run: python test_news_images.py
+      - run: python diagnose_news_images.py

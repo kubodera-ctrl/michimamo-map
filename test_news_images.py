@@ -37,3 +37,37 @@ assert deduplicate_news([without, dict(with_photo, comment="different incident")
 assert deduplicate_news([without, dict(with_photo, address="different address")]) == [without]
 assert deduplicate_news([without, get(valid.replace(CC0,'https://example.org'))]) == [without]
 print("RSS recovery and dedup PASS")
+
+from fetch_police_data import backfill_news_image
+class FakeDB:
+    def __init__(self, result=None):
+        self.calls=[]
+        self.result = result if result is not None else [{"id":"system"}]
+    def table(self, name): self.calls.append(("table",name)); return self
+    def update(self, data): self.calls.append(("update",data)); return self
+    def eq(self, key, value): self.calls.append(("eq",key,value)); return self
+    def is_(self, key, value): self.calls.append(("is",key,value)); return self
+    def execute(self):
+        from types import SimpleNamespace
+        return SimpleNamespace(data=self.result)
+
+row = dict(without, id="system", created_by=None, is_hidden=False, image_url=None)
+db=FakeDB()
+assert backfill_news_image(db, with_photo, [row])
+assert db.calls == [("table","spots"),("update",{"image_url":photo}),("eq","id","system"),
+    *[("eq",key,with_photo[key]) for key in ("title","comment","address","category")],
+    ("is","created_by","null"),("eq","is_hidden",False),("is","image_url","null")]
+db=FakeDB()
+assert backfill_news_image(db, with_photo, [dict(row,image_url="")])
+assert db.calls[-1]==("eq","image_url","")
+assert not backfill_news_image(FakeDB([]), with_photo, [row])
+for rows in ([], [row,row], [dict(row,created_by="user")], [dict(row,is_hidden=True)],
+             [dict(row,category="other")], [dict(row,comment="another incident")],
+             [dict(row,address="another address")], [dict(row,image_url="https://other.example/photo.jpg")]):
+    db=FakeDB()
+    assert not backfill_news_image(db, with_photo, rows)
+    assert not db.calls
+db=FakeDB()
+assert not backfill_news_image(db, without, [row])
+assert not db.calls
+print("Exact system-owned news image backfill: PASS")
