@@ -5,6 +5,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
+from html.entities import html5
 from xml.etree import ElementTree
 
 SUPABASE_URL = "https://ckftozjhdszlwqnylmxv.supabase.co"
@@ -87,10 +88,35 @@ def news_image(item):
     return None
 
 
+def parse_feed_xml(xml: str):
+    """Recover known HTML named entities in malformed RSS, without changing CDATA.
+    Unknown entities, document type declarations and other XML faults stay errors.
+    """
+    try:
+        return ElementTree.fromstring(xml)
+    except ElementTree.ParseError as exc:
+        if "undefined entity" not in str(exc) or re.search(r"<!DOCTYPE|<!ENTITY", xml, re.I):
+            raise
+        xml_names = {"amp", "lt", "gt", "apos", "quot"}
+        def repair(match):
+            token = match.group(0)
+            if token.startswith(("<![CDATA[", "<!--", "<?")):
+                return token
+            name = match.group(1)
+            decoded = html5.get(name + ";") if name not in xml_names else None
+            return "".join(f"&#{ord(char)};" for char in decoded) if decoded else token
+        recovered = re.sub(r"<!\[CDATA\[.*?\]\]>|<!--.*?-->|<\?.*?\?>|&([A-Za-z][A-Za-z0-9]+);", repair, xml, flags=re.S)
+        if recovered == xml:
+            raise
+        result = ElementTree.fromstring(recovered)
+        print("RSS: recovered known HTML named entities")
+        return result
+
+
 def parse_rss(xml: str, limit: int, prefix: str, now: datetime | None = None) -> list[dict]:
     results = []
     freshness_cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=14)
-    root = ElementTree.fromstring(xml)
+    root = parse_feed_xml(xml)
     for item in root.findall(".//item"):
         published_text = item.findtext("pubDate", default="").strip()
         if published_text:
@@ -146,15 +172,36 @@ def build_search_lanes() -> list[dict]:
     return lanes
 
 
+def deduplicate_news(fetched: list[dict]) -> list[dict]:
+    """Keep existing title dedup; retain a licensed image from an identical record."""
+    unique, positions = [], {}
+    for spot in fetched:
+        key = re.sub(r"\s+", "", spot["title"])
+        if key not in positions:
+            positions[key] = len(unique)
+            unique.append(spot)
+            continue
+        i = positions[key]
+        first = unique[i]
+        if (spot.get("image_url") and not first.get("image_url")
+                and all(first.get(k) == spot.get(k)
+                        for k in ("title", "comment", "address", "category"))):
+            unique[i] = spot
+    return unique
+
+
 def fetch_safety_news() -> list[dict]:
     fetched, failures = [], []
     successful_sources = 0
     try:
-        fetched.extend(parse_rss(fetch_rss(MCAP_FEED_URL), 100, "【警察アラート】"))
+        mcap = parse_rss(fetch_rss(MCAP_FEED_URL), 100, "【警察アラート】")
+        fetched.extend(mcap)
+        print(f"mcap: {len(mcap)} eligible news, {sum(bool(x.get('image_url')) for x in mcap)} licensed images")
         successful_sources += 1
     except Exception as exc:
         failures.append(str(exc))
         print(f"⚠️ mcap取得失敗: {exc}")
+    report_count_before = len(fetched)
     for lane in build_search_lanes():
         try:
             xml = fetch_rss(GOOGLE_NEWS_RSS_URL, {"q": lane["query"], "hl": "ja", "gl": "JP", "ceid": "JP:ja"})
@@ -163,15 +210,12 @@ def fetch_safety_news() -> list[dict]:
         except Exception as exc:
             failures.append(str(exc))
             print(f"⚠️ Google News取得失敗 ({lane['query'][:20]}): {exc}")
+    google_news = fetched[report_count_before:]
+    print(f"Google News: {len(google_news)} eligible news, {sum(bool(x.get('image_url')) for x in google_news)} licensed images (before deduplication)")
     print(f"📡 RSS取得成功: {successful_sources}レーン / 失敗: {len(failures)}レーン")
     if successful_sources == 0:
         raise RuntimeError("すべての防犯ニュース取得元への接続に失敗しました")
-    unique, seen = [], set()
-    for spot in fetched:
-        key = re.sub(r"\s+", "", spot["title"])
-        if key not in seen:
-            seen.add(key)
-            unique.append(spot)
+    unique = deduplicate_news(fetched)
     print(f"掲載可能画像付きRSS記事: {sum(bool(x.get('image_url')) for x in unique)} / {len(unique)}")
     return unique
 
