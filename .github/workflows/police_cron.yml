@@ -23,6 +23,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Check official news image sources (read only)
+        run: python news_image_sources.py
+        continue-on-error: true
+
       - name: Run Ultimate Scraper
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

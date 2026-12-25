@@ -85,3 +85,19 @@ for doc in ['<!DOCTYPE rss SYSTEM "https://example.org/a.dtd"><rss/>',
     except ElementTree.ParseError: pass
     else: raise AssertionError('DTD interpreted')
 print("RSS document type and DTD fail-closed: PASS")
+
+from news_image_sources import examine, SOURCES, fetch_source
+gate_xml = f'<rss xmlns:media="http://search.yahoo.com/mrss/"><channel><item><title>防犯情報</title><link>https://paper.example/story</link>{valid}<description><![CDATA[<img src="https://paper.example/story.jpg">]]></description></item><item><title>通常のお知らせ</title></item></channel></rss>'
+source_result = examine(gate_xml)
+assert source_result == {"items": 2, "safety_items": 1, "media_items": 1, "html_image_items": 1,
+                         "explicit_cc0_items": 1, "parser_accepted_cc0_items": 1,
+                         "safety_items_with_candidate": 1, "publishable_images": 0}
+assert not examine(gate_xml.replace(CC0, "https://example.org"))["parser_accepted_cc0_items"]
+assert all(s["publication"] == "held" and s["url"].startswith("https://") for s in SOURCES)
+try:
+    fetch_source({"url": "https://example.org/unreviewed"})
+except ValueError:
+    pass
+else:
+    raise AssertionError("unreviewed endpoint was not blocked")
+print("Official image source discovery/rights hold: PASS")
