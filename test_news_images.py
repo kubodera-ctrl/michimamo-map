@@ -71,3 +71,17 @@ db=FakeDB()
 assert not backfill_news_image(db, without, [row])
 assert not db.calls
 print("Exact system-owned news image backfill: PASS")
+
+
+from fetch_police_data import FeedFormatError
+assert parse_feed_xml('<!DOCTYPE rss><rss><x>&nbsp;</x></rss>').findtext('x') == '\u00a0'
+for doc in ['<!DOCTYPE html><html><body>&nbsp;</body></html>', '<html><body>not a feed</body></html>']:
+    try: parse_feed_xml(doc)
+    except FeedFormatError: pass
+    else: raise AssertionError('HTML accepted as RSS')
+for doc in ['<!DOCTYPE rss SYSTEM "https://example.org/a.dtd"><rss/>',
+            '<!DOCTYPE rss [<!ENTITY x "synthetic">]><rss><x>&x;</x></rss>']:
+    try: parse_feed_xml(doc)
+    except ElementTree.ParseError: pass
+    else: raise AssertionError('DTD interpreted')
+print("RSS document type and DTD fail-closed: PASS")

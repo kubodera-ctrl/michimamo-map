@@ -88,12 +88,31 @@ def news_image(item):
     return None
 
 
+class FeedFormatError(ValueError):
+    """A source returned something other than a supported RSS document."""
+
+
 def parse_feed_xml(xml: str):
     """Recover known HTML named entities in malformed RSS, without changing CDATA.
     Unknown entities, document type declarations and other XML faults stay errors.
     """
+    # Reject HTML/error pages before attempting repairs and never process a DTD.
+    # A plain declaration of RSS is harmless and can be removed without
+    # resolving entities or fetching external resources.
+    doctype = re.search(r"<!DOCTYPE\s+([A-Za-z0-9:_-]+)", xml[:8192], re.I)
+    if doctype and doctype.group(1).lower() != "rss":
+        raise FeedFormatError("source returned a non-RSS document")
+    if doctype and re.match(r"<!DOCTYPE\s+rss\s*>", xml[doctype.start():], re.I):
+        xml = xml[:doctype.start()] + re.sub(r"^<!DOCTYPE\s+rss\s*>", "", xml[doctype.start():], count=1, flags=re.I)
+    # An entity/external-subset declaration is intentionally not interpreted.
+    if re.search(r"<!DOCTYPE|<!ENTITY", xml, re.I):
+        raise ElementTree.ParseError("DTD or entity declaration is not supported")
+    def rss_only(tree):
+        if tree.tag != "rss":
+            raise FeedFormatError("source returned a non-RSS document")
+        return tree
     try:
-        return ElementTree.fromstring(xml)
+        return rss_only(ElementTree.fromstring(xml))
     except ElementTree.ParseError as exc:
         if "undefined entity" not in str(exc) or re.search(r"<!DOCTYPE|<!ENTITY", xml, re.I):
             raise
@@ -110,7 +129,7 @@ def parse_feed_xml(xml: str):
             raise
         result = ElementTree.fromstring(recovered)
         print("RSS: recovered known HTML named entities")
-        return result
+        return rss_only(result)
 
 
 def parse_rss(xml: str, limit: int, prefix: str, now: datetime | None = None) -> list[dict]:

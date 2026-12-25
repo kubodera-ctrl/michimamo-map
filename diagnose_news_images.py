@@ -1,6 +1,6 @@
 """Read-only RSS diagnostics: no geocoder, database, ads, or image downloads."""
 from fetch_police_data import (MCAP_FEED_URL, GOOGLE_NEWS_RSS_URL, MEDIA, CC0,
-    build_search_lanes, fetch_rss, parse_feed_xml, parse_rss, news_image)
+    build_search_lanes, fetch_rss, parse_feed_xml, parse_rss, news_image, FeedFormatError)
 from collections import Counter
 import json, re
 from xml.etree import ElementTree
@@ -32,11 +32,16 @@ def diagnose():
         except Exception as exc:
             total["failed_sources"]+=1
             print(label,"ERROR",type(exc).__name__)
+            if isinstance(exc,(ElementTree.ParseError, FeedFormatError)):
+                declaration=re.search(r"<!DOCTYPE\s+([A-Za-z0-9:_-]+)",xml[:8192],re.I)
+                print(label,"FORMAT",json.dumps({"doctype_kind":("rss" if declaration.group(1).lower()=="rss" else "html" if declaration.group(1).lower()=="html" else "other") if declaration else "none",
+                    "rss_tag":bool(re.search(r"<rss(?:\s|>)",xml[:8192],re.I)),
+                    "html_tag":bool(re.search(r"<html(?:\s|>)",xml[:8192],re.I))}))
             if isinstance(exc,ElementTree.ParseError):
                 clean=re.sub(r"<!\[CDATA\[.*?\]\]>|<!--.*?-->|<\?.*?\?>","",xml,flags=re.S)
                 names=re.findall(r"&([A-Za-z][A-Za-z0-9]+);",clean)
                 unknown=sum(name not in {"amp","lt","gt","apos","quot"} and name+";" not in html5 for name in names)
-                print(label,"XML_ERROR",json.dumps({"code":exc.code,"position":exc.position,
+                print(label,"XML_ERROR",json.dumps({"code":getattr(exc,"code",None),"position":getattr(exc,"position",None),
                     "message":str(exc),"doctype":bool(re.search(r"<!DOCTYPE|<!ENTITY",xml,re.I)),
                     "unknown_entity_count":unknown,
                     "bare_ampersand_count":len(re.findall(r"&(?![A-Za-z][A-Za-z0-9]+;|#(?:[0-9]+|x[0-9a-fA-F]+);)",clean)),
