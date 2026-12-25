@@ -50,6 +50,43 @@ def extract_address(text: str) -> str | None:
     return None
 
 
+MEDIA = "{http://search.yahoo.com/mrss/}"
+CC0 = "https://creativecommons.org/publicdomain/zero/1.0/"
+
+
+def news_image(item):
+    """Return only a publisher's explicitly reusable item photo; never crawl articles."""
+    from urllib.parse import urlsplit
+    source = item.find("source")
+    publisher = (source.get("url") if source is not None else None) or item.findtext("link") or ""
+    try:
+        host = urlsplit(publisher).hostname
+        if not host or not publisher.startswith("https://"):
+            return None
+    except ValueError:
+        return None
+    for node in item.findall(".//" + MEDIA + "content") + item.findall("enclosure"):
+        rights = node.find(MEDIA + "license")
+        if rights is None or (rights.get("href") or rights.get("url") or (rights.text or "").strip()).rstrip("/") + "/" != CC0:
+            continue
+        if node.get("type", "").lower() not in {"image/jpeg", "image/png", "image/webp", "image/avif", ""}:
+            continue
+        if node.get("medium", "image") != "image" or node.find(MEDIA + "restriction") is not None:
+            continue
+        url = node.get("url", "")
+        if not re.fullmatch(r"https://[a-z0-9.-]+/[a-zA-Z0-9_./%-]+\.(?:jpe?g|png|webp|avif)", url, re.I) or len(url)>1024:
+            continue
+        parts = urlsplit(url)
+        if parts.hostname != host or not re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,24}", host):
+            continue
+        if re.search(r"(?:^|[/_.-])(?:logo|icon|avatar|pixel|banner|default|placeholder|tracking|ads?)(?:[/_.-]|$)",parts.path,re.I):
+            continue
+        if any(not re.fullmatch("[0-9]{1,5}",node.get(k,"320")) or int(node.get(k,"320"))<120 for k in ("width","height")):
+            continue
+        return url
+    return None
+
+
 def parse_rss(xml: str, limit: int, prefix: str, now: datetime | None = None) -> list[dict]:
     results = []
     freshness_cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=14)
@@ -81,6 +118,9 @@ def parse_rss(xml: str, limit: int, prefix: str, now: datetime | None = None) ->
             "address": address,
             "category": "official",
         })
+        image = news_image(item)
+        if image:
+            results[-1]["image_url"] = image
         if len(results) >= limit:
             break
     return results
@@ -132,6 +172,7 @@ def fetch_safety_news() -> list[dict]:
         if key not in seen:
             seen.add(key)
             unique.append(spot)
+    print(f"掲載可能画像付きRSS記事: {sum(bool(x.get('image_url')) for x in unique)} / {len(unique)}")
     return unique
 
 
@@ -156,7 +197,7 @@ def main() -> None:
     cleanup_old_official_spots(supabase)
     raw_spots = fetch_safety_news()
     print(f"🔍 合計 {len(raw_spots)} 件の事案を抽出。座標変換を開始します...")
-    added_count = insert_errors = 0
+    added_count = image_count = insert_errors = 0
     for spot in raw_spots:
         existing = supabase.table("spots").select("id").eq("title", spot["title"]).limit(1).execute()
         if existing.data:
@@ -168,11 +209,12 @@ def main() -> None:
         try:
             supabase.table("spots").insert(spot).execute()
             added_count += 1
+            image_count += int(bool(spot.get("image_url")))
             print(f"✅ 登録成功: {spot['title'][:30]} ({spot['address']})")
         except Exception as exc:
             insert_errors += 1
             print(f"❌ 登録失敗: {spot['title'][:30]}: {exc}")
-    print(f"🎉 処理完了: 新規 {added_count} 件 / 登録失敗 {insert_errors} 件")
+    print(f"🎉 処理完了: 新規 {added_count} 件（画像付き {image_count} 件） / 登録失敗 {insert_errors} 件")
     if insert_errors:
         raise RuntimeError(f"{insert_errors}件のデータベース登録に失敗しました")
 
