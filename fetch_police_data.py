@@ -1,3 +1,4 @@
+from locations import lookup
 import html
 import os
 import random
@@ -289,12 +290,20 @@ def main() -> None:
         existing = supabase.table("spots").select(columns).eq("title", spot["title"]).limit(2 if spot.get("image_url") else 1).execute()
         if existing.data:
             try:
+                location=lookup(spot["title"],spot["address"])
+                if location and len(existing.data)==1 and existing.data[0].get("address")==location[0]:
+                    spot["address"]=location[0]
                 backfilled_count += int(backfill_news_image(supabase, spot, existing.data))
             except Exception as exc:
                 insert_errors += 1
                 print(f"画像追記失敗: {type(exc).__name__}")
             continue
-        lat, lng = geocode_address(spot["address"])
+        location = lookup(spot["title"], spot["address"])
+        if location:
+            spot["address"], (lat, lng) = location
+        else:
+            print("地域未特定のため掲載保留")
+            continue
         if lat is None or lng is None:
             continue
         spot["lat"], spot["lng"] = lat, lng
