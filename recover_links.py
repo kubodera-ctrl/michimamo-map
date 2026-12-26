@@ -61,8 +61,10 @@ def date_queries(rows):
     for row in rows:
         day=date.fromisoformat(row['created_at'][:10])
         by_day[day]=by_day.get(day,0)+1
+    terms=['"強盗" OR "痴漢" OR "不審者" OR "不審車両"', '"声かけ" OR "つきまとい" OR "露出" OR "盗撮"']
     for day in sorted(by_day,key=by_day.get,reverse=True):
-        yield '"声かけ" OR "つきまとい" OR "露出" OR "盗撮" after:'+str(day-timedelta(days=1))+' before:'+str(day+timedelta(days=1))
+        for term in terms:
+            yield term+' after:'+str(day-timedelta(days=1))+' before:'+str(day+timedelta(days=1))
 
 def run():
     rows=pending()
