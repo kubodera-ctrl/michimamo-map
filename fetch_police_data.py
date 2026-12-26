@@ -241,7 +241,7 @@ def deduplicate_news(fetched: list[dict]) -> list[dict]:
     return unique
 
 
-def fetch_safety_news() -> list[dict]:
+def fetch_safety_news(archive=None) -> list[dict]:
     fetched, failures = [], []
     successful_sources = 0
     report_count_before = len(fetched)
@@ -250,7 +250,15 @@ def fetch_safety_news() -> list[dict]:
             xml = fetch_rss(GOOGLE_NEWS_RSS_URL, {"q": lane["query"], "hl": "ja", "gl": "JP", "ceid": "JP:ja"})
             fetched.extend(parse_rss(xml, lane["limit"], "【防犯ニュース】"))
             successful_sources += 1
+            if archive:
+                archive(parse_feed_xml(xml).findall('./channel/item'))
         except Exception as exc:
+            if getattr(getattr(exc,'response',None),'status_code',None)==429:
+                print('Source rate limit; defer additional queries')
+                if os.getenv("GITHUB_OUTPUT"):
+                    with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+                        out.write("limited=true\n")
+                break
             failures.append(str(exc))
             print(f"⚠️ Google News取得失敗 ({lane['query'][:20]}): {exc}")
     google_news = fetched[report_count_before:]
@@ -305,7 +313,26 @@ def backfill_news_image(supabase, spot: dict, rows: list[dict]) -> bool:
 def main() -> None:
     supabase = get_supabase()
     cleanup_old_official_spots(supabase)
-    raw_spots = fetch_safety_news()
+    from recover_links import pending, match, api
+    try:
+        missing={(r['title'],r['comment']):r for r in pending()}
+    except Exception:
+        missing={}
+        print("Historical link index unavailable")
+    recovered={}
+    def inspect_feed(items):
+        for item in items:
+            candidate=match(item,missing)
+            if candidate:
+                recovered[candidate['id']]=candidate
+    raw_spots = fetch_safety_news(inspect_feed if missing else None)
+    values=list(recovered.values())
+    for n in range(0,len(values),100):
+        try:
+            api('rpc/attach_news_articles',body={'items':values[n:n+100]})
+        except Exception:
+            print("Historical link update failed; pending links retained")
+    print("Historical link matches in regular RSS:",len(values))
     print(f"🔍 合計 {len(raw_spots)} 件の事案を抽出。座標変換を開始します...")
     added_count = image_count = backfilled_count = insert_errors = 0
     for spot in raw_spots:

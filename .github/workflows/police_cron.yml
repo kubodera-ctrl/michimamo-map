@@ -28,6 +28,15 @@ jobs:
         continue-on-error: true
 
       - name: Run Ultimate Scraper
+        id: collect
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python fetch_police_data.py
+
+      - name: Recheck missing article links with a bounded source budget
+        if: success() && steps.collect.outputs.limited != 'true'
+        timeout-minutes: 4
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEWS_LOOKUPS: '12'
+        run: python3 recover_links.py
