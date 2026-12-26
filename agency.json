@@ -348,5 +348,385 @@
   "鹿児島県",
   "鹿児島県",
   "https://www.pref.kagoshima.jp/saishin/saishin.xml"
+ ],
+ "regional70": [
+  "いわき市",
+  "福島県",
+  "https://www.city.iwaki.lg.jp/www/rss/news.rdf"
+ ],
+ "regional71": [
+  "いわき市",
+  "福島県",
+  "https://www.city.iwaki.lg.jp/www/rss/topics.rdf"
+ ],
+ "regional72": [
+  "かほく市",
+  "石川県",
+  "https://www.city.kahoku.lg.jp/news.xml"
+ ],
+ "regional73": [
+  "かほく市",
+  "石川県",
+  "https://www.city.kahoku.lg.jp/topics.xml"
+ ],
+ "regional74": [
+  "上越市",
+  "新潟県",
+  "https://www.city.joetsu.niigata.jp/rss/10/list1.xml"
+ ],
+ "regional75": [
+  "上越市",
+  "新潟県",
+  "https://www.city.joetsu.niigata.jp/rss/10/list13.xml"
+ ],
+ "regional76": [
+  "五島市",
+  "長崎県",
+  "https://www.city.goto.nagasaki.jp/news.rss"
+ ],
+ "regional77": [
+  "伊賀市",
+  "三重県",
+  "https://www.city.iga.lg.jp/rss/rss.xml"
+ ],
+ "regional78": [
+  "会津若松市",
+  "福島県",
+  "https://www.city.aizuwakamatsu.fukushima.jp/shinchaku/index.rss"
+ ],
+ "regional79": [
+  "倉敷市",
+  "岡山県",
+  "https://www.city.kurashiki.okayama.jp/rss_list/news.rss"
+ ],
+ "regional80": [
+  "八尾市",
+  "大阪府",
+  "https://www.city.yao.osaka.jp/1016213/news.rss"
+ ],
+ "regional81": [
+  "出雲市",
+  "島根県",
+  "https://www.city.izumo.shimane.jp/www/rss/topics.rdf"
+ ],
+ "regional82": [
+  "和歌山市",
+  "和歌山県",
+  "https://www.city.wakayama.wakayama.jp/news.rss"
+ ],
+ "regional83": [
+  "唐津市",
+  "佐賀県",
+  "https://www.city.karatsu.lg.jp/rss/10/list1.xml"
+ ],
+ "regional84": [
+  "唐津市",
+  "佐賀県",
+  "https://www.city.karatsu.lg.jp/rss/10/list3.xml"
+ ],
+ "regional85": [
+  "四日市市",
+  "三重県",
+  "https://www.city.yokkaichi.lg.jp/www/rss/news.rdf"
+ ],
+ "regional86": [
+  "四日市市",
+  "三重県",
+  "https://www.city.yokkaichi.lg.jp/www/rss/topics.rdf"
+ ],
+ "regional87": [
+  "大垣市",
+  "岐阜県",
+  "https://www.city.ogaki.lg.jp/rss/rss.xml"
+ ],
+ "regional88": [
+  "大村市",
+  "長崎県",
+  "https://www.city.omura.nagasaki.jp/chumoku/chumoku.xml"
+ ],
+ "regional89": [
+  "大村市",
+  "長崎県",
+  "https://www.city.omura.nagasaki.jp/shinchaku/shinchaku.xml"
+ ],
+ "regional90": [
+  "大牟田市",
+  "福岡県",
+  "https://www.city.omuta.lg.jp/new_list.xml"
+ ],
+ "regional91": [
+  "太宰府市",
+  "福岡県",
+  "https://www.city.dazaifu.lg.jp/rss/10/list3.xml"
+ ],
+ "regional92": [
+  "姫路市",
+  "兵庫県",
+  "https://www.city.himeji.lg.jp/rss/rss.xml"
+ ],
+ "regional93": [
+  "守山市",
+  "滋賀県",
+  "https://www.city.moriyama.lg.jp/news.rss"
+ ],
+ "regional94": [
+  "市川市",
+  "千葉県",
+  "https://www.city.ichikawa.lg.jp/rss/10/list1.xml"
+ ],
+ "regional95": [
+  "市川市",
+  "千葉県",
+  "https://www.city.ichikawa.lg.jp/rss/10/list5.xml"
+ ],
+ "regional96": [
+  "弘前市",
+  "青森県",
+  "https://www.city.hirosaki.aomori.jp/rss/feed.rss"
+ ],
+ "regional97": [
+  "敦賀市",
+  "福井県",
+  "https://www.city.tsuruga.lg.jp/rss/10/list1.xml"
+ ],
+ "regional98": [
+  "敦賀市",
+  "福井県",
+  "https://www.city.tsuruga.lg.jp/rss/10/list3.xml"
+ ],
+ "regional99": [
+  "春日市",
+  "福岡県",
+  "https://www.city.kasuga.fukuoka.jp/rss/rssnews.rss"
+ ],
+ "regional100": [
+  "東大阪市",
+  "大阪府",
+  "https://www.city.higashiosaka.lg.jp/rss/rss.xml"
+ ],
+ "regional101": [
+  "松戸市",
+  "千葉県",
+  "https://www.city.matsudo.chiba.jp/rss_news.xml"
+ ],
+ "regional102": [
+  "松阪市",
+  "三重県",
+  "https://www.city.matsusaka.mie.jp/rss/10/list1.xml"
+ ],
+ "regional103": [
+  "松阪市",
+  "三重県",
+  "https://www.city.matsusaka.mie.jp/rss/10/list6.xml"
+ ],
+ "regional104": [
+  "枚方市",
+  "大阪府",
+  "https://www.city.hirakata.osaka.jp/rss/rss.xml"
+ ],
+ "regional105": [
+  "枚方市",
+  "大阪府",
+  "https://www.city.hirakata.osaka.jp/rss/rss_new.xml"
+ ],
+ "regional106": [
+  "栃木市",
+  "栃木県",
+  "https://www.city.tochigi.lg.jp/rss/10/list1.xml"
+ ],
+ "regional107": [
+  "栃木市",
+  "栃木県",
+  "https://www.city.tochigi.lg.jp/rss/10/list5.xml"
+ ],
+ "regional108": [
+  "栃木市",
+  "栃木県",
+  "https://www.city.tochigi.lg.jp/rss/10/list7.xml"
+ ],
+ "regional109": [
+  "桑名市",
+  "三重県",
+  "https://www.city.kuwana.lg.jp/oshirase/oshirase.xml"
+ ],
+ "regional110": [
+  "桑名市",
+  "三重県",
+  "https://www.city.kuwana.lg.jp/shinchaku/shinchaku.xml"
+ ],
+ "regional111": [
+  "江津市",
+  "島根県",
+  "https://www.city.gotsu.lg.jp/rss/10/list1.xml"
+ ],
+ "regional112": [
+  "江津市",
+  "島根県",
+  "https://www.city.gotsu.lg.jp/rss/10/list6.xml"
+ ],
+ "regional113": [
+  "浜田市",
+  "島根県",
+  "https://www.city.hamada.shimane.jp/www/rss/news.rdf"
+ ],
+ "regional114": [
+  "珠洲市",
+  "石川県",
+  "https://www.city.suzu.lg.jp/rss/10/list1.xml"
+ ],
+ "regional115": [
+  "珠洲市",
+  "石川県",
+  "https://www.city.suzu.lg.jp/rss/10/list3.xml"
+ ],
+ "regional116": [
+  "甲賀市",
+  "滋賀県",
+  "https://www.city.koka.lg.jp/services/rdf/rss10/1021.xml"
+ ],
+ "regional117": [
+  "甲賀市",
+  "滋賀県",
+  "https://www.city.koka.lg.jp/services/rdf/rss10/24916.xml"
+ ],
+ "regional118": [
+  "甲賀市",
+  "滋賀県",
+  "https://www.city.koka.lg.jp/services/rdf/rss10/24918.xml"
+ ],
+ "regional119": [
+  "真庭市",
+  "岡山県",
+  "https://www.city.maniwa.lg.jp/rss/10/list1.xml"
+ ],
+ "regional120": [
+  "真庭市",
+  "岡山県",
+  "https://www.city.maniwa.lg.jp/rss/10/list6.xml"
+ ],
+ "regional121": [
+  "神埼市",
+  "佐賀県",
+  "https://www.city.kanzaki.saga.jp/rss/rss.xml"
+ ],
+ "regional122": [
+  "秋田市",
+  "秋田県",
+  "https://www.city.akita.lg.jp/rss.rss"
+ ],
+ "regional123": [
+  "笠岡市",
+  "岡山県",
+  "https://www.city.kasaoka.okayama.jp/rss/10/list1.xml"
+ ],
+ "regional124": [
+  "笠岡市",
+  "岡山県",
+  "https://www.city.kasaoka.okayama.jp/rss/10/list5.xml"
+ ],
+ "regional125": [
+  "筑紫野市",
+  "福岡県",
+  "https://www.city.chikushino.fukuoka.jp/rss/10/list1.xml"
+ ],
+ "regional126": [
+  "筑紫野市",
+  "福岡県",
+  "https://www.city.chikushino.fukuoka.jp/rss/10/list5.xml"
+ ],
+ "regional127": [
+  "総社市",
+  "岡山県",
+  "https://www.city.soja.okayama.jp/rss/10/list1.xml"
+ ],
+ "regional128": [
+  "総社市",
+  "岡山県",
+  "https://www.city.soja.okayama.jp/rss/10/list3.xml"
+ ],
+ "regional129": [
+  "船橋市",
+  "千葉県",
+  "https://www.city.funabashi.lg.jp/information.xml"
+ ],
+ "regional130": [
+  "草津市",
+  "滋賀県",
+  "https://www.city.kusatsu.shiga.jp/rss_news.xml"
+ ],
+ "regional131": [
+  "越前市",
+  "福井県",
+  "https://www.city.echizen.lg.jp/news.xml"
+ ],
+ "regional132": [
+  "越前市",
+  "福井県",
+  "https://www.city.echizen.lg.jp/topics.xml"
+ ],
+ "regional133": [
+  "足利市",
+  "栃木県",
+  "https://www.city.ashikaga.tochigi.jp/rss/rss10-n1.xml"
+ ],
+ "regional134": [
+  "足利市",
+  "栃木県",
+  "https://www.city.ashikaga.tochigi.jp/rss/rss10-n2.xml"
+ ],
+ "regional135": [
+  "輪島市",
+  "石川県",
+  "https://www.city.wajima.ishikawa.jp/article/index.rss"
+ ],
+ "regional136": [
+  "郡山市",
+  "福島県",
+  "https://www.city.koriyama.lg.jp/rss/10/list1.xml"
+ ],
+ "regional137": [
+  "郡山市",
+  "福島県",
+  "https://www.city.koriyama.lg.jp/rss/10/list5.xml"
+ ],
+ "regional138": [
+  "長浜市",
+  "滋賀県",
+  "https://www.city.nagahama.lg.jp/rss/rss.xml"
+ ],
+ "regional139": [
+  "長浜市",
+  "滋賀県",
+  "https://www.city.nagahama.lg.jp/rss/rss_new.xml"
+ ],
+ "regional140": [
+  "関市",
+  "岐阜県",
+  "https://www.city.seki.lg.jp/rss/rss.xml"
+ ],
+ "regional141": [
+  "飯塚市",
+  "福岡県",
+  "https://www.city.iizuka.lg.jp/rss/10/list1.xml"
+ ],
+ "regional142": [
+  "飯塚市",
+  "福岡県",
+  "https://www.city.iizuka.lg.jp/rss/10/list3.xml"
+ ],
+ "regional143": [
+  "飯塚市",
+  "福岡県",
+  "https://www.city.iizuka.lg.jp/rss/10/list5.xml"
+ ],
+ "regional144": [
+  "鳥栖市",
+  "佐賀県",
+  "https://www.city.tosu.lg.jp/rss/10/list1.xml"
+ ],
+ "regional145": [
+  "鳥栖市",
+  "佐賀県",
+  "https://www.city.tosu.lg.jp/rss/10/list3.xml"
  ]
 }

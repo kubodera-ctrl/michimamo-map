@@ -53,12 +53,17 @@ def limited(r):
 def main():
  with concurrent.futures.ThreadPoolExecutor(4) as pool:
   batches=list(pool.map(read,SOURCES.items()))
+ configured={v[1] for v in SOURCES.values()}
+ reached={src[1] for src,batch in zip(SOURCES.values(),batches) if batch is not None}
+ print('regions configured',len(configured),'responding',len(reached),'unavailable',sorted(configured-reached))
+ print('feeds unavailable',[k for k,batch in zip(SOURCES,batches) if batch is None])
  rows={}
  for batch in batches:
   for v in batch or []:
    k=v['source_url']
    if k not in rows or v['published_at']>rows[k]['published_at']:rows[k]=v
  print('feeds',len(batches)-batches.count(None),'of',len(batches),'links',len(rows),'sources',len({r['source_name'] for r in rows.values()}))
+ print('published regions in batch',len({r['prefecture'] for r in rows.values()}))
  if not rows:raise RuntimeError('No usable agency links')
  if '--fixture' in sys.argv:Path('/tmp/bulletins.json').write_text(json.dumps(list(rows.values()),ensure_ascii=False))
  elif '--write' in sys.argv:print('stored',api('rpc/import_regional_bulletins',body={'items':list(rows.values())}))
