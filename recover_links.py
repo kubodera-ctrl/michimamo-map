@@ -54,6 +54,16 @@ def batch_queries(rows,size):
             ds=[date.fromisoformat(r['created_at'][:10]) for r in chunk]
             yield '('+' OR '.join(terms)+') after:'+str(min(ds)-timedelta(days=16))+' before:'+str(max(ds)+timedelta(days=2))
 
+def date_queries(rows):
+    # A single source query can bring back up to 100 items. Match the full
+    # stored provider text and date as before, never infer a URL from a title.
+    by_day={}
+    for row in rows:
+        day=date.fromisoformat(row['created_at'][:10])
+        by_day[day]=by_day.get(day,0)+1
+    for day in sorted(by_day,key=by_day.get,reverse=True):
+        yield '"声かけ" OR "つきまとい" OR "露出" OR "盗撮" after:'+str(day-timedelta(days=1))+' before:'+str(day+timedelta(days=1))
+
 def run():
     rows=pending()
     if not rows:return
@@ -61,7 +71,7 @@ def run():
     idx={(r['title'],r['comment']):r for r in rows}
     print('pending',len(rows),flush=True)
     done=set()
-    calls=errors=0
+    calls=errors=stored=0
     start=time.monotonic()
     # Visit oldest and newest regions without bias. No retries after rate limiting.
     limit=int(os.getenv("NEWS_LOOKUPS","36"))
@@ -69,7 +79,11 @@ def run():
     groups=list(batch_queries(rows,6 if limit>12 else 8))
     shift=(step*limit+37)%len(groups) if groups else 0
     groups=groups[shift:]+groups[:shift]
-    for q in groups[:limit]:
+    days=list(date_queries(rows))
+    if limit<=12 and days:
+        start_day=(step*6)%len(days)
+        days=(days[start_day:]+days[:start_day])[:limit//2]
+    for q in (days+groups)[:limit]:
         if time.monotonic()-start>450:break
         items=fetch(q)
         calls+=1
@@ -85,8 +99,8 @@ def run():
             rec=match(item,idx)
             if rec and rec['id'] not in done:found[rec['id']]=rec
         if found:
-            api('rpc/attach_news_articles',body={'items':list(found.values())})
+            stored+=int(api('rpc/attach_news_articles',body={'items':list(found.values())}))
             done.update(found)
         if calls%10==0:print("feeds",calls,"matched",len(done),flush=True)
-    print('feeds',calls,'errors',errors,'matched',len(done),flush=True)
+    print('feeds',calls,'errors',errors,'matched',len(done),'stored',stored,flush=True)
 if __name__=='__main__':run()
