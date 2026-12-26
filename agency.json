@@ -143,5 +143,210 @@
   "江南市",
   "愛知県",
   "https://www.city.konan.lg.jp/news.rss"
+ ],
+ "regional29": [
+  "中央区",
+  "東京都",
+  "https://www.city.chuo.lg.jp/shinchaku/shinchaku.xml"
+ ],
+ "regional30": [
+  "京都市",
+  "京都府",
+  "https://www.city.kyoto.lg.jp/main/rss/rss.xml"
+ ],
+ "regional31": [
+  "北海道",
+  "北海道",
+  "https://www.pref.hokkaido.lg.jp/news/oshirase/rss.xml"
+ ],
+ "regional32": [
+  "北海道",
+  "北海道",
+  "https://www.pref.hokkaido.lg.jp/news/rss.xml"
+ ],
+ "regional33": [
+  "台東区",
+  "東京都",
+  "https://www.city.taito.lg.jp/rss_news.xml"
+ ],
+ "regional34": [
+  "墨田区",
+  "東京都",
+  "https://www.city.sumida.lg.jp/rss_news.xml"
+ ],
+ "regional35": [
+  "大分市",
+  "大分県",
+  "https://www.city.oita.oita.jp/oshiraseichiran/oshirase.xml"
+ ],
+ "regional36": [
+  "大分市",
+  "大分県",
+  "https://www.city.oita.oita.jp/shinchakuichiran/shinchaku.xml"
+ ],
+ "regional37": [
+  "大分県",
+  "大分県",
+  "https://www.pref.oita.jp/rss/10/list1.xml"
+ ],
+ "regional38": [
+  "大分県",
+  "大分県",
+  "https://www.pref.oita.jp/rss/10/list13.xml"
+ ],
+ "regional39": [
+  "大田区",
+  "東京都",
+  "https://www.city.ota.tokyo.jp/oshirase/rss_news.xml"
+ ],
+ "regional40": [
+  "宮城県",
+  "宮城県",
+  "https://www.pref.miyagi.jp/chumoku/chumoku.xml"
+ ],
+ "regional41": [
+  "宮城県",
+  "宮城県",
+  "https://www.pref.miyagi.jp/juyo/juyo.xml"
+ ],
+ "regional42": [
+  "宮城県",
+  "宮城県",
+  "https://www.pref.miyagi.jp/shinchaku/shinchaku.xml"
+ ],
+ "regional43": [
+  "宮崎市",
+  "宮崎県",
+  "https://www.city.miyazaki.miyazaki.jp/city/public_relations/press_material/rss.xml"
+ ],
+ "regional44": [
+  "宮崎市",
+  "宮崎県",
+  "https://www.city.miyazaki.miyazaki.jp/news/rss.xml"
+ ],
+ "regional45": [
+  "山梨県",
+  "山梨県",
+  "https://www.pref.yamanashi.jp/release/release.xml"
+ ],
+ "regional46": [
+  "山梨県",
+  "山梨県",
+  "https://www.pref.yamanashi.jp/shinchaku/shinchaku.xml"
+ ],
+ "regional47": [
+  "山口市",
+  "山口県",
+  "https://www.city.yamaguchi.lg.jp/rss/10/list6.xml"
+ ],
+ "regional48": [
+  "山形県",
+  "山形県",
+  "https://www.pref.yamagata.jp/houdou/press.xml"
+ ],
+ "regional49": [
+  "山形県",
+  "山形県",
+  "https://www.pref.yamagata.jp/shinchaku/shinchaku.xml"
+ ],
+ "regional50": [
+  "富山県",
+  "富山県",
+  "https://www.pref.toyama.jp/shinchaku/shinchaku.xml"
+ ],
+ "regional51": [
+  "静岡県",
+  "静岡県",
+  "https://www.pref.shizuoka.jp/news.rss"
+ ],
+ "regional52": [
+  "徳島市",
+  "徳島県",
+  "https://www.city.tokushima.tokushima.jp/rss_news.xml"
+ ],
+ "regional53": [
+  "愛媛県",
+  "愛媛県",
+  "https://www.pref.ehime.jp/rss/20/list1.xml"
+ ],
+ "regional54": [
+  "文京区",
+  "東京都",
+  "https://www.city.bunkyo.lg.jp/chuumoku/chuumoku.xml"
+ ],
+ "regional55": [
+  "文京区",
+  "東京都",
+  "https://www.city.bunkyo.lg.jp/shinchaku/shinchaku.xml"
+ ],
+ "regional56": [
+  "茨城県",
+  "茨城県",
+  "https://www.pref.ibaraki.jp/news.xml"
+ ],
+ "regional57": [
+  "松山市",
+  "愛媛県",
+  "https://www.city.matsuyama.ehime.jp/rss_news.xml"
+ ],
+ "regional58": [
+  "群馬県",
+  "群馬県",
+  "https://www.pref.gunma.jp/rss/10/list1.xml"
+ ],
+ "regional59": [
+  "江戸川区",
+  "東京都",
+  "https://www.city.edogawa.tokyo.jp/news/shinchaku.xml"
+ ],
+ "regional60": [
+  "江東区",
+  "東京都",
+  "https://www.city.koto.lg.jp/shinchaku/shinchaku.xml"
+ ],
+ "regional61": [
+  "目黒区",
+  "東京都",
+  "https://www.city.meguro.tokyo.jp/oshirase/rss_news.xml"
+ ],
+ "regional62": [
+  "練馬区",
+  "東京都",
+  "https://www.city.nerima.tokyo.jp/rss_news.xml"
+ ],
+ "regional63": [
+  "葛飾区",
+  "東京都",
+  "https://www.city.katsushika.lg.jp/news.rss"
+ ],
+ "regional64": [
+  "足立区",
+  "東京都",
+  "https://www.city.adachi.tokyo.jp/juyo/juyo.xml"
+ ],
+ "regional65": [
+  "長野市",
+  "長野県",
+  "https://www.city.nagano.nagano.jp/kinkyu/kinkyu.xml"
+ ],
+ "regional66": [
+  "静岡市",
+  "静岡県",
+  "https://www.city.shizuoka.lg.jp/oshirase.xml"
+ ],
+ "regional67": [
+  "高知市",
+  "高知県",
+  "https://www.city.kochi.kochi.jp/rss/10/list1.xml"
+ ],
+ "regional68": [
+  "鳥取市",
+  "鳥取県",
+  "https://www.city.tottori.lg.jp/rss/10/list1.xml"
+ ],
+ "regional69": [
+  "鹿児島県",
+  "鹿児島県",
+  "https://www.pref.kagoshima.jp/saishin/saishin.xml"
  ]
 }

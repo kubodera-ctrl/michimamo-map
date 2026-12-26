@@ -6,7 +6,7 @@ from email.utils import parsedate_to_datetime
 from xml.etree import ElementTree as ET
 from recover_links import api
 SOURCES=json.loads(Path(__file__).with_name('agency.json').read_text())
-topics=[('特殊詐欺|詐欺|アポ電','詐欺・被害防止'),('不審者|声かけ|つきまとい|子供の安全','不審者・子どもの安全'),('交通事故|交通安全','交通安全'),('窃盗|盗難|車上ねらい|空き巣','盗難・防犯'),('犯罪発生|犯罪統計|犯罪情勢|防犯情報|犯罪認知|犯罪発生|防犯対策','犯罪・防犯情報'),('避難情報|防災マップ|災害情報','防災情報')]
+topics=[('不審な?(?:メール|電話|ショートメッセージ|SMS)|フィッシング|なりすまし','不審な連絡・詐欺対策'),('通行止め|路面凍結|道路規制','道路・通行情報'),('(?:クマ|熊|ツキノワグマ).{0,6}出没','野生動物の出没情報'),('火災発生状況|火災発生件数|避難所運営|避難所を開設','防災・避難情報'),('特殊詐欺|詐欺|アポ電','詐欺・被害防止'),('不審者|声かけ|つきまとい|子供の安全','不審者・子どもの安全'),('交通事故|交通安全','交通安全'),('窃盗|盗難|車上ねらい|空き巣','盗難・防犯'),('犯罪発生|犯罪統計|犯罪情勢|防犯情報|犯罪認知|犯罪発生|防犯対策','犯罪・防犯情報'),('避難情報|防災マップ|災害情報','防災情報')]
 def parse(data,source):
  name,pref,feed=source
  if len(data)>2000000 or re.search(b'<!DOCTYPE|<!ENTITY',data,re.I):raise ValueError('XML format')
@@ -15,7 +15,7 @@ def parse(data,source):
   if e.tag.split('}')[-1]!='item':continue
   item={c.tag.split('}')[-1]:(c.text or '').strip() for c in e}
   title=item.get('title','')
-  if re.search('入札|調達|コンテスト|職員|募集|会議|議事|経歴証明|交付|プロポーザル|採用|表彰|委託|締結|贈呈|公募',title):continue
+  if re.search('入札|調達|コンテスト|職員|募集|会議|議事|経歴証明|交付|プロポーザル|採用|表彰|委託|基本計画|協議会|交付金|寄附|申請受付終了|締結|贈呈|公募',title):continue
   topic=next((v for pat,v in topics if re.search(pat,title)),None)
   if not topic:continue
   try:
@@ -23,7 +23,15 @@ def parse(data,source):
    if not t.tzinfo or not now-timedelta(days=60)<t<=now:continue
    link=url.urljoin(feed,item['link'])
    u=url.urlsplit(link)
-   if u.scheme!='https' or u.netloc!=url.urlsplit(feed).netloc or not u.path.strip('/') or len(link)>1000 or re.search(r'[\s\\<>"]',link):continue
+   if u.scheme not in ('http','https') or u.netloc!=url.urlsplit(feed).netloc or not u.path.strip('/') or len(link)>1000 or re.search(r'[\s\\<>"]',link):continue
+   if u.scheme=='http':
+    # Legacy RSS can still list plain HTTP. Only accept a verified HTTPS equivalent.
+    link=u._replace(scheme='https').geturl()
+    if '--fixture' in sys.argv:continue
+    try:
+     with requests.get(link,stream=True,timeout=(3,5),allow_redirects=False) as response:
+      if response.status_code!=200 or 'text/html' not in response.headers.get('Content-Type','').lower():continue
+    except requests.RequestException:continue
   except (KeyError,ValueError,TypeError):continue
   yield dict(source_url=link,prefecture=pref,source_name=name,title=topic,published_at=t.isoformat())
 def read(pair):
