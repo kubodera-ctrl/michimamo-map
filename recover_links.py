@@ -23,7 +23,7 @@ def pending():
 
 def fetch(q):
     try:
-        time.sleep(1.25)
+        time.sleep(2.5)
         r=requests.get(GOOGLE_NEWS_RSS_URL,params=dict(q=q,hl='ja',gl='JP',ceid='JP:ja'),headers=HEADERS,timeout=(5,20))
         if r.status_code==429:return 'stop'
         r.raise_for_status()
@@ -64,10 +64,10 @@ def run():
     calls=errors=0
     start=time.monotonic()
     # Visit oldest and newest regions without bias. No retries after rate limiting.
-    limit=int(os.getenv("NEWS_LOOKUPS","120"))
+    limit=int(os.getenv("NEWS_LOOKUPS","36"))
     step=int(time.time()//21600)
-    groups=list(batch_queries(rows,8))
-    shift=(step*limit)%len(groups) if groups else 0
+    groups=list(batch_queries(rows,6 if limit>12 else 8))
+    shift=(step*limit+37)%len(groups) if groups else 0
     groups=groups[shift:]+groups[:shift]
     for q in groups[:limit]:
         if time.monotonic()-start>450:break

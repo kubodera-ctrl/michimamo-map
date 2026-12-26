@@ -1,6 +1,9 @@
 name: Restore original news links
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [recover_links.py]
 permissions:
   contents: read
 concurrency: regional-article-recovery
