@@ -1,0 +1,21 @@
+name: Refresh police and municipal safety links
+on:
+  push:
+    branches: [main]
+    paths: [agency.py, agency.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: regional-bulletins
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install requests
+      - run: python3 agency.py --write
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

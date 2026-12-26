@@ -1,0 +1,147 @@
+{
+ "11_0": [
+  "埼玉県警察",
+  "埼玉県",
+  "https://www.police.pref.saitama.lg.jp/oshirase.xml"
+ ],
+ "11_1": [
+  "埼玉県警察",
+  "埼玉県",
+  "https://www.police.pref.saitama.lg.jp/shinchaku.xml"
+ ],
+ "13_0": [
+  "神奈川県警察",
+  "神奈川県",
+  "https://www.police.pref.kanagawa.jp/rss.xml"
+ ],
+ "18_0": [
+  "富山県警察",
+  "富山県",
+  "https://police.pref.toyama.jp/chumoku.xml"
+ ],
+ "18_1": [
+  "富山県警察",
+  "富山県",
+  "https://police.pref.toyama.jp/event.xml"
+ ],
+ "22_0": [
+  "愛知県警察",
+  "愛知県",
+  "https://www.pref.aichi.jp/police/shinchaku.xml"
+ ],
+ "22_1": [
+  "愛知県警察",
+  "愛知県",
+  "https://www.pref.aichi.jp/police/oshirase.xml"
+ ],
+ "28_0": [
+  "奈良県警察",
+  "奈良県",
+  "https://www.police.pref.nara.jp/rss/rss.xml"
+ ],
+ "2_0": [
+  "岩手県警察",
+  "岩手県",
+  "https://www.pref.iwate.jp/kenkei/news.rss"
+ ],
+ "33_0": [
+  "広島県警察",
+  "広島県",
+  "https://www.pref.hiroshima.lg.jp/rss/10/site-235.xml"
+ ],
+ "34_0": [
+  "山口県警察",
+  "山口県",
+  "https://www.pref.yamaguchi.lg.jp/rss/10/site-6.xml"
+ ],
+ "36_0": [
+  "香川県警察",
+  "香川県",
+  "https://www.pref.kagawa.lg.jp/police/site/shinchaku.rss"
+ ],
+ "42_0": [
+  "熊本県警察",
+  "熊本県",
+  "https://www.pref.kumamoto.jp/rss/10/site-7.xml"
+ ],
+ "43_1": [
+  "大分県警察",
+  "大分県",
+  "https://www.pref.oita.jp/rss/10/site-76.xml"
+ ],
+ "45_0": [
+  "鹿児島県警察",
+  "鹿児島県",
+  "https://www.pref.kagoshima.jp/police/chuumoku/chuumoku.xml"
+ ],
+ "45_1": [
+  "鹿児島県警察",
+  "鹿児島県",
+  "https://www.pref.kagoshima.jp/police/saishin/saishin.xml"
+ ],
+ "46_0": [
+  "沖縄県警察",
+  "沖縄県",
+  "https://www.police.pref.okinawa.jp/category/shinchaku/oshirase/index.rss"
+ ],
+ "46_1": [
+  "沖縄県警察",
+  "沖縄県",
+  "https://www.police.pref.okinawa.jp/docs/index.rss"
+ ],
+ "5_1": [
+  "山形県警察",
+  "山形県",
+  "https://www.pref.yamagata.jp/kensei/police/topic.xml"
+ ],
+ "7_0": [
+  "警視庁",
+  "東京都",
+  "https://www.keishicho.metro.tokyo.lg.jp/rss_news.xml"
+ ],
+ "c0_0": [
+  "港区",
+  "東京都",
+  "https://www.city.minato.tokyo.jp/shinchaku/shinchaku.xml"
+ ],
+ "c0_1": [
+  "港区",
+  "東京都",
+  "https://www.city.minato.tokyo.jp/chumoku/chumoku.xml"
+ ],
+ "c10_0": [
+  "福山市",
+  "広島県",
+  "https://www.city.fukuyama.hiroshima.jp/rss/10/list5.xml"
+ ],
+ "c10_1": [
+  "福山市",
+  "広島県",
+  "https://www.city.fukuyama.hiroshima.jp/rss/10/list1.xml"
+ ],
+ "c12_0": [
+  "球磨村",
+  "熊本県",
+  "https://www.kumamura.com/new_list.xml"
+ ],
+ "c5_2": [
+  "仙台市",
+  "宮城県",
+  "https://www.city.sendai.jp/shinchaku/shinchaku.xml"
+ ],
+ "c6_0": [
+  "新宿区",
+  "東京都",
+  "https://www.city.shinjuku.lg.jp/top_rss.rdf"
+ ],
+ "c7_1": [
+  "豊島区",
+  "東京都",
+  "https://www.city.toshima.lg.jp/oshirase/oshirase.xml"
+ ],
+ "konan": [
+  "江南市",
+  "愛知県",
+  "https://www.city.konan.lg.jp/news.rss"
+ ]
+}

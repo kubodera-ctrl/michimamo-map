@@ -40,3 +40,10 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           NEWS_LOOKUPS: '12'
         run: python3 recover_links.py
+
+      - name: Refresh official notices independently
+        if: always() && !cancelled()
+        timeout-minutes: 4
+        run: python3 agency.py --write
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
