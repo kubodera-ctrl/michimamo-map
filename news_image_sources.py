@@ -15,10 +15,10 @@ SOURCES = (
      "policy": "commercial_reuse_with_source_and_third_party_clearance",
      "checked_jst": "2026-12-25", "publication": "held"},
     {"id": "kuma_village",
-     "url": "https://www.kumamura.com/dynamic/hpkiji/feed/index.html",
+     "url": "https://www.kumamura.com/new_list.xml",
      "rss_policy": "https://www.kumamura.com/kiji0031472/index.html",
      "rights_policy": "https://www.kumamura.com/kiji0031472/index.html",
-     "policy": "commercial_rss_reuse_permitted_individual_image_rights_unverified",
+     "policy": "new_feed_rights_pending",
      "checked_jst": "2026-12-25", "publication": "held"},
 )
 MAX_BYTES = 2 * 1024 * 1024
@@ -32,7 +32,7 @@ def fetch_source(source):
         raise ValueError("unreviewed feed")
     import requests
     with requests.get(source["url"], headers={"User-Agent": "MachimamoMAP-RSS/2.1 (+https://machimamo.sumion.net/)"},
-                      timeout=(5, 8), allow_redirects=False, stream=True) as response:
+                      timeout=(8, 32), allow_redirects=False, stream=True) as response:
         if response.status_code != 200:
             return None, response.status_code
         data = bytearray()
@@ -46,7 +46,7 @@ def examine(xml):
     rows = Counter(items=0, safety_items=0, media_items=0, html_image_items=0,
                    explicit_cc0_items=0, parser_accepted_cc0_items=0,
                    safety_items_with_candidate=0, publishable_images=0)
-    for item in parse_feed_xml(xml).findall("./channel/item")[:MAX_ITEMS]:
+    for item in parse_feed_xml(xml, allow_rdf=True).findall("./channel/item")[:MAX_ITEMS]:
         rows["items"] += 1
         description = item.findtext("description", "") + " " + item.findtext(CONTENT+"encoded", "")
         title = clean_text(item.findtext("title", ""))

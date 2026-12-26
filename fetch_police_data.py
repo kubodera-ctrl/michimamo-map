@@ -10,7 +10,7 @@ from html.entities import html5
 from xml.etree import ElementTree
 
 SUPABASE_URL = "https://ckftozjhdszlwqnylmxv.supabase.co"
-MCAP_FEED_URL = "https://mcap.jp/feed/safety"
+
 GOOGLE_NEWS_RSS_URL = "https://news.google.com/rss/search"
 CRIME_KEYWORDS = ("不審者", "声かけ", "公然わいせつ", "つきまとい", "痴漢", "盗撮", "露出", "強盗", "不審車両")
 NG_WORDS = ("熱中症", "プロジェクト", "キャンペーン", "映画", "ドラマ", "対策", "イベント", "アウト？", "コラム", "週間", "パトロール", "呼びかけ", "講座")
@@ -67,9 +67,21 @@ def news_image(item):
             return None
     except ValueError:
         return None
-    for node in item.findall(".//" + MEDIA + "content") + item.findall("enclosure"):
-        rights = node.find(MEDIA + "license")
-        if rights is None or (rights.get("href") or rights.get("url") or (rights.text or "").strip()).rstrip("/") + "/" != CC0:
+    parents = {child: parent for parent in item.iter() for child in parent}
+    for node in (item.findall(".//"+MEDIA+"content") + item.findall("enclosure")
+                 + item.findall(".//"+MEDIA+"thumbnail")):
+        chain = [node]
+        while chain[-1] in parents:
+            chain.append(parents[chain[-1]])
+        if any(x.find(MEDIA+"restriction") is not None or x.find(MEDIA+"rights") is not None for x in chain):
+            continue
+        # Never infer a photo licence from a channel, whole article or adjacent content.
+        if not (node.findall(MEDIA+"license") or
+                (len(chain)>1 and chain[1].tag == MEDIA+"group" and chain[1].findall(MEDIA+"license"))):
+            continue
+        licenses = [l for x in chain for l in x.findall(MEDIA+"license")]
+        if any({v.strip().rstrip("/")+"/" for v in (l.get("href"),l.get("url"),l.text)
+                if v and v.strip() and v.strip() != "CC0"} != {CC0} for l in licenses):
             continue
         if node.get("type", "").lower() not in {"image/jpeg", "image/png", "image/webp", "image/avif", ""}:
             continue
@@ -79,7 +91,7 @@ def news_image(item):
         if not re.fullmatch(r"https://[a-z0-9.-]+/[a-zA-Z0-9_./%-]+\.(?:jpe?g|png|webp|avif)", url, re.I) or len(url)>1024:
             continue
         parts = urlsplit(url)
-        if parts.hostname != host or not re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,24}", host):
+        if ".." in parts.path or "%" in parts.path or parts.hostname != host or not re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,24}", host):
             continue
         if re.search(r"(?:^|[/_.-])(?:logo|icon|avatar|pixel|banner|default|placeholder|tracking|ads?)(?:[/_.-]|$)",parts.path,re.I):
             continue
@@ -93,7 +105,7 @@ class FeedFormatError(ValueError):
     """A source returned something other than a supported RSS document."""
 
 
-def parse_feed_xml(xml: str):
+def parse_feed_xml(xml: str, *, allow_rdf=False):
     """Recover known HTML named entities in malformed RSS, without changing CDATA.
     Unknown entities, document type declarations and other XML faults stay errors.
     """
@@ -109,6 +121,17 @@ def parse_feed_xml(xml: str):
     if re.search(r"<!DOCTYPE|<!ENTITY", xml, re.I):
         raise ElementTree.ParseError("DTD or entity declaration is not supported")
     def rss_only(tree):
+        if allow_rdf and tree.tag == "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}RDF":
+            ns = "{http://purl.org/rss/1.0/}"
+            root = ElementTree.Element("rss")
+            channel = ElementTree.SubElement(root, "channel")
+            for entry in tree.findall(ns + "item"):
+                entry.tag = "item"
+                for child in entry:
+                    if child.tag in {ns+"title", ns+"link", ns+"description"}:
+                        child.tag = child.tag[len(ns):]
+                channel.append(entry)
+            return root
         if tree.tag != "rss":
             raise FeedFormatError("source returned a non-RSS document")
         return tree
@@ -213,14 +236,6 @@ def deduplicate_news(fetched: list[dict]) -> list[dict]:
 def fetch_safety_news() -> list[dict]:
     fetched, failures = [], []
     successful_sources = 0
-    try:
-        mcap = parse_rss(fetch_rss(MCAP_FEED_URL), 100, "【警察アラート】")
-        fetched.extend(mcap)
-        print(f"mcap: {len(mcap)} eligible news, {sum(bool(x.get('image_url')) for x in mcap)} licensed images")
-        successful_sources += 1
-    except Exception as exc:
-        failures.append(str(exc))
-        print(f"⚠️ mcap取得失敗: {exc}")
     report_count_before = len(fetched)
     for lane in build_search_lanes():
         try:

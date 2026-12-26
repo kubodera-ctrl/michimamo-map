@@ -1,5 +1,5 @@
 """Read-only RSS diagnostics: no geocoder, database, ads, or image downloads."""
-from fetch_police_data import (MCAP_FEED_URL, GOOGLE_NEWS_RSS_URL, MEDIA, CC0,
+from fetch_police_data import (GOOGLE_NEWS_RSS_URL, MEDIA, CC0,
     build_search_lanes, fetch_rss, parse_feed_xml, parse_rss, news_image, FeedFormatError)
 from collections import Counter
 import json, re
@@ -8,7 +8,7 @@ from html.entities import html5
 
 def diagnose():
     lanes=build_search_lanes()
-    targets=[("MCAP",MCAP_FEED_URL,None,"【警察アラート】")]
+    targets=[]
     for label, lane in [("Tokyo-Minato",lanes[2]),("Hokkaido",lanes[24]),("National",lanes[-1])]:
         targets.append((label,GOOGLE_NEWS_RSS_URL,{"q":lane["query"],"hl":"ja","gl":"JP","ceid":"JP:ja"},"【防犯ニュース】"))
     total=Counter()

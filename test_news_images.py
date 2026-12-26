@@ -101,3 +101,12 @@ except ValueError:
 else:
     raise AssertionError("unreviewed endpoint was not blocked")
 print("Official image source discovery/rights hold: PASS")
+thumb=valid.replace('media:content','media:thumbnail')
+group=f'<media:group><media:license href="{CC0}"/><media:content url="{photo}"/></media:group>'
+for tag in (thumb,group):
+    assert get(tag)['image_url']==photo
+    for bad in ['<media:restriction/>','<media:license href="other"/>','<media:rights/>']:
+        assert get(bad+tag)==get('')
+rdf='<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"><item><title>防犯</title></item></rdf:RDF>'
+assert parse_feed_xml(rdf,allow_rdf=True).findtext('channel/item/title')=='防犯'
+print('RDF + licence PASS')
