@@ -61,6 +61,7 @@ def run():
     idx={(r['title'],r['comment']):r for r in rows}
     print('pending',len(rows),flush=True)
     done=set()
+    calls=errors=0
     start=time.monotonic()
     # Visit oldest and newest regions without bias. No retries after rate limiting.
     limit=int(os.getenv("NEWS_LOOKUPS","120"))
