@@ -110,3 +110,9 @@ for tag in (thumb,group):
 rdf='<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"><item><title>防犯</title></item></rdf:RDF>'
 assert parse_feed_xml(rdf,allow_rdf=True).findtext('channel/item/title')=='防犯'
 print('RDF + licence PASS')
+from fetch_police_data import article_url
+base_url="https://news.google.com/rss/articles/"+"A"*30+"?oc=5"
+assert get('<link>'+base_url+'</link>')['article_url']==base_url
+for bad in ('javascript:bad','https://news.google.com.attacker.example/',base_url+'#x',base_url.replace('https:', 'http:')):
+    assert 'article_url' not in get('<link>'+bad+'</link>')
+print('Original news URL PASS')

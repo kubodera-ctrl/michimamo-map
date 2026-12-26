@@ -156,6 +156,11 @@ def parse_feed_xml(xml: str, *, allow_rdf=False):
         return rss_only(result)
 
 
+def article_url(item):
+    link=(item.findtext("link") or "").strip()
+    if re.fullmatch(r"https://news[.]google[.]com/rss/articles/[A-Za-z0-9_-]{16,2000}[?]oc=5",link):
+        return link
+
 def parse_rss(xml: str, limit: int, prefix: str, now: datetime | None = None) -> list[dict]:
     results = []
     freshness_cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=14)
@@ -187,6 +192,9 @@ def parse_rss(xml: str, limit: int, prefix: str, now: datetime | None = None) ->
             "address": address,
             "category": "official",
         })
+        url = article_url(item)
+        if url:
+            results[-1]["article_url"]=url
         image = news_image(item)
         if image:
             results[-1]["image_url"] = image
@@ -301,17 +309,22 @@ def main() -> None:
     print(f"🔍 合計 {len(raw_spots)} 件の事案を抽出。座標変換を開始します...")
     added_count = image_count = backfilled_count = insert_errors = 0
     for spot in raw_spots:
-        columns = "id,title,comment,address,category,created_by,is_hidden,image_url" if spot.get("image_url") else "id"
-        existing = supabase.table("spots").select(columns).eq("title", spot["title"]).limit(2 if spot.get("image_url") else 1).execute()
+        columns = "id,title,comment,address,category,created_by,is_hidden,image_url,article_url,created_at"
+        existing = supabase.table("spots").select(columns).eq("title", spot["title"]).limit(2).execute()
         if existing.data:
             try:
+                if len(existing.data)==1 and spot.get("article_url"):
+                    row=existing.data[0]
+                    if (not row.get("article_url") and row.get("comment")==spot["comment"]
+                        and datetime.fromisoformat(row["created_at"].replace("Z","+00:00")) > datetime.now(timezone.utc)-timedelta(days=14)):
+                        supabase.rpc("attach_news_articles", {"items":[dict(id=row["id"],title=spot["title"],summary=spot["comment"],url=spot["article_url"])]}).execute()
                 location=lookup(spot["title"],spot["address"])
                 if location and len(existing.data)==1 and existing.data[0].get("address")==location[0]:
                     spot["address"]=location[0]
                 backfilled_count += int(backfill_news_image(supabase, spot, existing.data))
             except Exception as exc:
                 insert_errors += 1
-                print(f"画像追記失敗: {type(exc).__name__}")
+                print(f"記事情報の追記失敗: {type(exc).__name__}")
             continue
         location = lookup(spot["title"], spot["address"])
         if location:
