@@ -116,3 +116,20 @@ assert get('<link>'+base_url+'</link>')['article_url']==base_url
 for bad in ('javascript:bad','https://news.google.com.attacker.example/',base_url+'#x',base_url.replace('https:', 'http:')):
     assert 'article_url' not in get('<link>'+bad+'</link>')
 print('Original news URL PASS')
+
+from recover_links import plan,local_queries,match
+from xml.etree import ElementTree as ET
+archive_title='（東京）港区台場で声かけ'
+row=dict(id=1,title='【防犯ニュース】'+archive_title,comment=archive_title+' 発表元',created_at='2026-12-20')
+assert list(local_queries([row,row]))==['東京都 港区 声かけ']
+assert not list(local_queries([dict(row,comment='不明な地域で声かけ')]))
+assert len(plan([row],12,0))<=12
+candidate=ET.fromstring(f'<item><title>{archive_title}</title><description>{row["comment"]}</description><link>{base_url}</link><pubDate>Sat, 19 Dec 2026 01:00:00 GMT</pubDate></item>')
+idx={(row['title'],row['comment']):row}
+assert match(candidate,idx)['id']==1
+candidate.find('pubDate').text='Tue, 01 Dec 2026 01:00:00 GMT'
+assert match(candidate,idx) is None
+candidate.find('pubDate').text='Sat, 19 Dec 2026 01:00:00 GMT'
+candidate.find('description').text+=' 他社'
+assert match(candidate,idx) is None
+print('Local recovery privacy, budget and exact date/provider check PASS')

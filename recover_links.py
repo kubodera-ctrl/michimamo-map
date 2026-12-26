@@ -1,6 +1,8 @@
 """Recover only exact provider/title and text matches in a bounded date range."""
 from fetch_police_data import (SUPABASE_URL,GOOGLE_NEWS_RSS_URL,HEADERS,clean_text,parse_feed_xml,article_url)
 from datetime import date,timedelta
+from collections import Counter
+from locations import cities,prefs
 from email.utils import parsedate_to_datetime
 import requests,os,time,re
 
@@ -66,6 +68,40 @@ def date_queries(rows):
         for term in terms:
             yield term+' after:'+str(day-timedelta(days=1))+' before:'+str(day+timedelta(days=1))
 
+def local_queries(rows):
+    # Use only municipality names and incident types from published reports.
+    # No street names, device locations or personal information enter the query.
+    areas=Counter()
+    for row in rows:
+        lead=re.match(r'^[（(]([^）)]+)[）)]\s*(.*)',row['comment'])
+        if not lead:continue
+        p=next((p for p in prefs if lead[1] in (p,p.rstrip('都府県'))),None)
+        if not p:continue
+        city=next((c for c in cities[p] if lead[2].startswith(c)),None)
+        if not city:continue
+        kind=re.search('つきまとい|声かけ|露出|盗撮|痴漢|不審車両|不審者|強盗',lead[2])
+        if kind:areas[(p,city,kind[0])]+=1
+    for (pref,city,kind),count in areas.most_common():
+        if len(city)<3:city=pref+' '+city
+        yield city+' '+kind
+
+def rotate(values,offset):
+    if not values:return []
+    k=offset%len(values)
+    return values[k:]+values[:k]
+
+def plan(rows,limit,step):
+    local=list(local_queries(rows))
+    days=list(date_queries(rows))
+    groups=list(batch_queries(rows,6 if limit>12 else 8))
+    if limit>12:
+        queries=local+rotate(days,step*6)+groups
+    else:
+        # Four searches of each kind every six hours, avoiding repeated top dates.
+        sets=[rotate(local,step*4),rotate(days,step*4),rotate(groups,step*4+37)]
+        queries=[q[i] for i in range(limit) for q in sets if i<len(q)]
+    return list(dict.fromkeys(queries))[:limit]
+
 def run():
     rows=pending()
     if not rows:return
@@ -76,17 +112,10 @@ def run():
     calls=errors=stored=0
     start=time.monotonic()
     # Visit oldest and newest regions without bias. No retries after rate limiting.
-    limit=int(os.getenv("NEWS_LOOKUPS","36"))
+    limit=max(0,min(36,int(os.getenv("NEWS_LOOKUPS","36"))))
     step=int(time.time()//21600)
-    groups=list(batch_queries(rows,6 if limit>12 else 8))
-    shift=(step*limit+37)%len(groups) if groups else 0
-    groups=groups[shift:]+groups[:shift]
-    days=list(date_queries(rows))
-    if limit<=12 and days:
-        start_day=(step*6)%len(days)
-        days=(days[start_day:]+days[:start_day])[:limit//2]
-    for q in (days+groups)[:limit]:
-        if time.monotonic()-start>450:break
+    for q in plan(rows,limit,step):
+        if time.monotonic()-start>(190 if limit<=12 else 450):break
         items=fetch(q)
         calls+=1
         if items=="stop":
