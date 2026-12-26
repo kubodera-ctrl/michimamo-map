@@ -1,7 +1,7 @@
 alter table public.spots add column article_url text
  constraint news_article_url_valid check (article_url is null or
  (category='official' and created_by is null and length(article_url)<=2048 and
- article_url ~ '^https://news[.]google[.]com/rss/articles/[A-Za-z0-9_-]{16,2000}[?]oc=5$'));
+ article_url ~ '^https://news[.]google[.]com/rss/articles/[A-Za-z0-9_-]{16,}[?]oc=5$'));
 create function public.attach_news_articles(items jsonb) returns integer
 language plpgsql security invoker set search_path='' as $$
 declare n integer;
