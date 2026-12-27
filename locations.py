@@ -9,16 +9,24 @@ prefs=list(centers)[:47]
 assert '東京都' in prefs and '沖縄県' in prefs
 cities={p:sorted([k[len(p):] for k in centers if k.startswith(p) and k!=p],key=len,reverse=True) for p in prefs}
 wards={c.split('市')[-1] for cs in cities.values() for c in cs if '市' in c and c.endswith('区')}
+all_cities=tuple({c for cs in cities.values() for c in cs})
 def kanji(m):
     n=int(m[1])
     s=' 一二三四五六七八九'
     return (('' if n<20 else s[n//10])+'十' if n>=10 else '')+s[n%10].strip()+'丁目'
 def lookup(title,address):
-    start=re.sub(r'^【(?:防犯ニュース|警察アラート)】\s*','',title)
+    start=re.sub(r'^【(?:防犯ニュース|警察アラート)】\s*','',title or '').strip()
+    address=(address or '').strip()
     hint=re.match(r'^[（(]([^）)]+)[）)]\s*',start)
     if hint:start=start[hint.end():]
-    pref=next((p for p in prefs if hint and hint[1] in [p,p.rstrip('都府県')]),None)
-    pref=pref or next((p for p in prefs if start.startswith(p) or address.startswith(p)),None)
+    # Compare all explicit prefectures before resolving either municipality.
+    # Removing exactly one suffix preserves 京都 in 京都府.
+    explicit={p for p in prefs if start.startswith(p) or address.startswith(p)
+              or (hint and hint[1] in (p,p if p=='北海道' else p[:-1]))}
+    if len(explicit)>1:return None
+    pref=next(iter(explicit),None)
+    resolved=[]
+    ward_hints=set()
     for text in (start,address):
         raw=text.removeprefix(pref or '')
         if not pref and any(raw.startswith(w) for w in wards):return None
@@ -31,4 +39,26 @@ def lookup(title,address):
             tail=re.sub(r'(?<![0-9])([1-9][0-9]?)丁目',kanji,unicodedata.normalize('NFKC',raw[len(c):]))
             options=towns.get(p+c,{})
             t=next((k for k in sorted(options,key=len,reverse=True) if tail.startswith(k)),None)
-            return (p+c+t,options[t]) if t else (p+c,centers[p+c])
+            resolved.append((p+c,t,options[t] if t else centers[p+c]))
+        elif pref:
+            # A standalone ward can abbreviate a local designated city.
+            ward=next((w for w in wards if raw.startswith(w)),None)
+            if ward and any(c.endswith('市'+ward) for c in cities[pref]):
+                ward_hints.add(ward)
+            elif raw.startswith(all_cities):
+                return None
+    if not resolved:return None
+    city,town,point=resolved[0]
+    if any(not (city.endswith('市'+w) or
+                (city.endswith('市') and city+w in centers)) for w in ward_hints):
+        return None
+    if len(resolved)==2:
+        other,other_town,_=resolved[1]
+        if city!=other:
+            parent,child=sorted((city,other),key=len)
+            if not (parent.endswith('市') and child.startswith(parent) and child.endswith('区')):
+                return None
+        elif town and other_town and town!=other_town:
+            return None
+    # Preserve headline precision. A finer address never sharpens the result.
+    return city+(town or ''),point
