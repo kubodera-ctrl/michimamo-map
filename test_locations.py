@@ -13,6 +13,7 @@ for title,address in (
     ('（京都）京都市中京区','南区'),
     ('（東京）港区','横浜市'),
     ('（広島）福山市松永町６丁目','福山市松永町五丁目'),
+    ('（広島）福山市引野町北３丁目','福山市引野町南'),
 ):
     assert lookup('【防犯ニュース】'+title+'で声かけ',address) is None,(title,address)
 
@@ -27,6 +28,8 @@ for title,address,expected in (
     ('（京都）京都市北区','北区','京都府京都市北区'),
     ('（広島）福山市松永町６丁目','福山市松永町','広島県福山市松永町六丁目'),
     ('（広島）福山市松永町','福山市松永町６丁目','広島県福山市松永町'),
+    ('（広島）福山市引野町北３丁目','福山市引野町北','広島県福山市引野町北三丁目'),
+    ('（広島）福山市引野町南','福山市引野町南二丁目','広島県福山市'),
 ):
     point=centers.get(expected) or next(v[expected[len(c):]] for c,v in towns.items() if expected.startswith(c) and expected[len(c):] in v)
     assert lookup('【防犯ニュース】'+title+'で声かけ',address)==(expected,point),(title,address)

@@ -5,6 +5,10 @@ def data(name):
     return json.loads(Path(__file__).with_name(name+'.json').read_text())
 centers=data('centers')
 towns=data('towns')
+def keys_with_districts(options):
+    roots={re.sub(r'[一二三四五六七八九十]+丁目$','',key) for key in options}
+    return sorted(set(options)|roots-{''},key=len,reverse=True)
+town_keys={city:keys_with_districts(options) for city,options in towns.items()}
 prefs=list(centers)[:47]
 assert '東京都' in prefs and '沖縄県' in prefs
 cities={p:sorted([k[len(p):] for k in centers if k.startswith(p) and k!=p],key=len,reverse=True) for p in prefs}
@@ -38,8 +42,8 @@ def lookup(title,address):
             if re.match(r'役所|役場|警察署|議会', raw[len(c):]):continue
             tail=re.sub(r'(?<![0-9])([1-9][0-9]?)丁目',kanji,unicodedata.normalize('NFKC',raw[len(c):]))
             options=towns.get(p+c,{})
-            t=next((k for k in sorted(options,key=len,reverse=True) if tail.startswith(k)),None)
-            resolved.append((p+c,t,options[t] if t else centers[p+c]))
+            t=next((k for k in town_keys.get(p+c,()) if tail.startswith(k)),None)
+            resolved.append((p+c,t,options.get(t,centers[p+c])))
         elif pref:
             # A standalone ward can abbreviate a local designated city.
             ward=next((w for w in wards if raw.startswith(w)),None)
@@ -65,4 +69,4 @@ def lookup(title,address):
             if not child.startswith(parent) or not re.fullmatch(r'[一二三四五六七八九十]+丁目',child[len(parent):]):
                 return None
     # Preserve headline precision. A finer address never sharpens the result.
-    return city+(town or ''),point
+    return city+(town if town in towns.get(city,{}) else ''),point
