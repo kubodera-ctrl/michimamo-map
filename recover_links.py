@@ -131,7 +131,7 @@ def plan(rows,limit,step):
     regions=list(local_queries(rows,True))
     grouped=list(prefecture_windows(rows))
     if limit>12:
-        queries=local[86:101]+regions[16:22]+grouped[15:]+local+days+groups
+        queries=rotate(local,101+(step-83256)*15)+rotate(regions,step*4)+grouped+days+groups
     else:
         cities_left=rotate(local,step*6)
         wide=rotate(regions,step*2)

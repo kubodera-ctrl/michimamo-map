@@ -29,6 +29,10 @@ def parse(data,source):
   title=item.get('title','')
   if re.search('終了しました|意見募集|審議会|予算|パブリックコメント|入札|調達|コンテスト|職員|募集|会議|議事|経歴証明|交付|プロポーザル|採用|表彰|委託|基本計画|協議会|交付金|寄附|申請受付終了|締結|贈呈|公募',title):continue
   topic=next((v for pat,v in topics if re.search(pat,title)),None)
+  if topic=='野生動物の出没情報':
+   if '解除' in title:topic='クマに関する注意報等の解除情報'
+   elif 'クマ' in title:topic='クマの出没情報'
+  elif topic=='救命・救急の案内' and '救命講習' in title:topic='救命講習の案内'
   if not topic:continue
   try:
    t=parsedate_to_datetime(item['pubDate']) if item.get('pubDate') else datetime.fromisoformat(item['date'].replace('Z','+00:00'))

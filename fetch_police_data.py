@@ -259,7 +259,11 @@ def fetch_safety_news(archive=None) -> list[dict]:
     global intake_healthy
     intake_healthy=False
     limited=False
-    for lane in build_search_lanes():
+    lanes=build_search_lanes()
+    # Rotate the first lane every six hours, including runs cut short by throttling.
+    start_lane=(int(time.time()//21600)*17)%max(1,len(lanes))
+    for n,lane in enumerate(lanes[start_lane:]+lanes[:start_lane]):
+        if n:time.sleep(2.0)
         try:
             xml = fetch_rss(GOOGLE_NEWS_RSS_URL, {"q": lane["query"], "hl": "ja", "gl": "JP", "ceid": "JP:ja"})
             fetched.extend(parse_rss(xml, lane["limit"], "【防犯ニュース】"))
