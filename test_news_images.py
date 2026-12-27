@@ -144,3 +144,45 @@ from recover_links import combine_local
 sample=['新宿区 露出','中央区 声かけ','大田区 盗撮','大阪市 露出']
 assert list(combine_local(sample))==['(新宿区 露出) OR (中央区 声かけ) OR (大田区 盗撮)','大阪市 露出']
 assert list(combine_local([]))==[]
+
+from recover_links import recovery_index, save_matches
+from datetime import datetime,timezone
+from contextlib import redirect_stdout
+from io import StringIO
+
+assert recovery_index([row])==idx
+assert not recovery_index([row,dict(row,id=2)])
+for invalid in (dict(row,comment='長'*160),dict(row,comment=''),
+                dict(row,created_at='bad'),dict(row,title='other')):
+    assert not recovery_index([invalid])
+assert reserve([one,one],set())==[one]
+assert reserve([one,dict(one,url='other')],set())==[]
+assert not reserve([one,dict(one,id=2),dict(one,url='other')],set())
+assert list(local_queries([dict(row,comment='（京都）京都市で公然わいせつ')],regional=True))==['京都府 公然わいせつ']
+for limit in [0,1,12,15,36]:
+    terms=plan([row],limit,5)
+    assert len(terms)==len(set(terms))<=limit
+    assert all('台場' not in q and '発表元' not in q for q in terms)
+    if limit>=12:assert any(q.startswith('東京都 港区 声かけ after:') for q in terms)
+
+# An old report remains eligible for matching even after the intake cutoff.
+candidate.find('description').text=row['comment']
+historical=[]
+xml='<rss><channel>'+ET.tostring(candidate,encoding='unicode')+'</channel></rss>'
+assert not parse_rss(xml,1,'【防犯ニュース】',datetime(2027,1,20,tzinfo=timezone.utc),archive=historical.extend)
+assert len(historical)==1 and match(historical[0],idx)['id']==1
+
+batch=[dict(id=i,url='url'+str(i)) for i in range(103)]
+calls=[]
+def fake_write(path,body):
+    assert path=='rpc/attach_news_articles'
+    calls.append(len(body['items']))
+    if len(calls)>1:raise TimeoutError
+    return 97
+output=StringIO()
+with redirect_stdout(output):
+    assert save_matches(batch+[batch[0]],{'url102'},'sample',fake_write)==(97,2)
+    assert save_matches([one],set(),'sample',lambda path,body:True)==(0,1)
+assert calls==[100,2]
+assert 'matched 103 approved 102 stored 97 unchanged 3 unconfirmed 2' in output.getvalue()
+print('Archive unique matching, bounded windows, RPC totals and no retry PASS')

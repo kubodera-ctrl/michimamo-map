@@ -129,7 +129,11 @@ def press_reports():
   asset=row.pop('asset')
   digest=row.pop('digest')
   if not now-timedelta(days=60)<datetime.fromisoformat(row['published_at'])<=now:continue
-  if not re.fullmatch(r'https://(?:www\.thr\.mlit\.go\.jp/sakata/community/press/(?:tsukiyama/lib/tsukiyama_news|tsurukoku/lib/ti_)[0-9]+\.pdf|www\.mod\.go\.jp/asdf/nadmg/second/third/image8/9\.png)',asset):continue
+  # Only use a reviewed ministry PDF as the source of its own photographs.
+  if asset.endswith('.pdf'):
+   if asset != row['source_url']:continue
+   if not re.fullmatch(r'https://www\.thr\.mlit\.go\.jp/(?:sakata/community/press/(?:tsukiyama/lib/tsukiyama_news[0-9]+|tsurukoku/lib/ti_[0-9]+|sakakokuline/lib/sakakokuline109)|Bumon/kisya/kisyah/images/109742_1)\.pdf',asset):continue
+  elif asset!='https://www.mod.go.jp/asdf/nadmg/second/third/image8/9.png':continue
   try:
    if '--fixture' in sys.argv:continue
    with requests.get(asset,stream=True,timeout=(5,12),allow_redirects=False) as r:

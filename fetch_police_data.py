@@ -161,10 +161,14 @@ def article_url(item):
     if re.fullmatch(r"https://news[.]google[.]com/rss/articles/[A-Za-z0-9_-]{16,2000}[?]oc=5",link):
         return link
 
-def parse_rss(xml: str, limit: int, prefix: str, now: datetime | None = None) -> list[dict]:
+def parse_rss(xml: str, limit: int, prefix: str, now: datetime | None = None, *, archive=None) -> list[dict]:
     results = []
     freshness_cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=14)
     root = parse_feed_xml(xml)
+    # Reuse the parsed feed and check its entire history before the new-item
+    # cutoff and per-lane display limit are applied.
+    if archive:
+        archive(root.findall('./channel/item'))
     for item in root.findall(".//item"):
         published_text = item.findtext("pubDate", default="").strip()
         if published_text:
@@ -266,10 +270,8 @@ def fetch_safety_news(archive=None) -> list[dict]:
         if n:time.sleep(2.0)
         try:
             xml = fetch_rss(GOOGLE_NEWS_RSS_URL, {"q": lane["query"], "hl": "ja", "gl": "JP", "ceid": "JP:ja"})
-            fetched.extend(parse_rss(xml, lane["limit"], "【防犯ニュース】"))
+            fetched.extend(parse_rss(xml, lane["limit"], "【防犯ニュース】", archive=archive))
             successful_sources += 1
-            if archive:
-                archive(parse_feed_xml(xml).findall('./channel/item'))
         except Exception as exc:
             if getattr(getattr(exc,'response',None),'status_code',None)==429:
                 limited=True
@@ -361,27 +363,23 @@ def known_news(raw_spots,api):
 
 def main() -> None:
     supabase = get_supabase()
-    from recover_links import pending, match, api, used_urls, reserve
+    from recover_links import pending, match, api, used_urls, recovery_index, save_matches
     used=used_urls()
+    missing_unavailable=False
     try:
-        missing={(r['title'],r['comment']):r for r in pending()}
+        missing=recovery_index(pending())
     except Exception:
         missing={}
-        print("Historical link index unavailable")
-    recovered={}
+        missing_unavailable=True
+        print("::warning::Historical link index unavailable")
+    recovered=[]
     def inspect_feed(items):
         for item in items:
             candidate=match(item,missing)
             if candidate:
-                recovered[candidate['id']]=candidate
+                recovered.append(candidate)
     raw_spots = fetch_safety_news(inspect_feed if missing else None)
-    values=reserve(list(recovered.values()),used)
-    for n in range(0,len(values),100):
-        try:
-            api('rpc/attach_news_articles',body={'items':values[n:n+100]})
-        except Exception:
-            print("Historical link update failed; pending links retained")
-    print("Historical link matches in regular RSS:",len(values))
+    _,unconfirmed=save_matches(recovered,used,'regular RSS',api)
     print(f"🔍 合計 {len(raw_spots)} 件の事案を抽出。座標変換を開始します...")
     added_count = image_count = backfilled_count = insert_errors = 0
     hits=known_news(raw_spots,api)
@@ -393,12 +391,8 @@ def main() -> None:
             existing=supabase.table("spots").select(COLUMNS).eq("title",spot["title"]).limit(2).execute().data
         if existing:
             try:
-                if len(existing)==1 and spot.get("article_url") and spot["article_url"] not in used:
-                    row=existing[0]
-                    if (not row.get("article_url") and row.get("comment")==spot["comment"]
-                        and db_time(row["created_at"]) > datetime.now(timezone.utc)-timedelta(days=14)):
-                        supabase.rpc("attach_news_articles", {"items":[dict(id=row["id"],title=spot["title"],summary=spot["comment"],url=spot["article_url"])]}).execute()
-                    if spot.get("article_url"):used.add(spot["article_url"])
+                # Links are matched once, across all feeds. A single-row
+                # fallback would bypass duplicate and publication-date checks.
                 location=lookup(spot["title"],spot["address"])
                 if location and len(existing)==1 and existing[0].get("address")==location[0]:
                     spot["address"]=location[0]
@@ -428,6 +422,8 @@ def main() -> None:
             insert_errors += 1
             print(f"❌ 登録失敗: {spot['title'][:30]}: {exc}")
     print(f"🎉 処理完了: 新規 {added_count} 件（画像付き {image_count} 件） / 既存記事の画像追記 {backfilled_count} 件 / 登録失敗 {insert_errors} 件")
+    if missing_unavailable or unconfirmed:
+        raise RuntimeError("Historical link recovery incomplete")
     if not insert_errors and os.getenv("GITHUB_EVENT_NAME")=="schedule" and len(raw_spots)>=20 and not os.getenv("NEWS_KEEP_HISTORY"):
         # Expire only confirmed system-owned records after successful collection.
         if intake_healthy:cleanup_old_official_spots(supabase)

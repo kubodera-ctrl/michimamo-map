@@ -25,11 +25,49 @@ def used_urls():
         urls.update(row['article_url'] for row in part)
 
 def reserve(records,used):
-    # Never reassign an existing publisher link to another headline.
-    seen=Counter(r['url'] for r in records)
-    accepted=[r for r in records if r['url'] not in used and seen[r['url']]==1]
-    used.update(r['url'] for r in accepted)
+    # Repeated RSS hits for the same article are normal. Never pick a winner
+    # when a row has competing URLs, or a URL has competing rows.
+    pairs={(r['id'],r['url']):r for r in records}
+    ids=Counter(i for i,u in pairs)
+    urls=Counter(u for i,u in pairs)
+    accepted=[r for (i,u),r in pairs.items() if u not in used and ids[i]==urls[u]==1]
+    used.update(urls)  # also quarantine conflicting URLs during this run
     return accepted
+
+def recovery_index(rows):
+    # A truncated summary cannot identify its original provider reliably.
+    counts=Counter((r['title'],r['comment']) for r in rows)
+    index={}
+    for row in rows:
+        key=row['title'],row['comment']
+        if (counts[key]!=1 or not (key[0] or '').startswith('【防犯ニュース】')
+                or not key[1] or len(key[1])>=160
+                or key[1]=='報道メディア・自治体発表に基づく地域の安全情報です。'):
+            continue
+        try:date.fromisoformat(row['created_at'][:10])
+        except (TypeError,ValueError,KeyError):continue
+        index[key]=row
+    return index
+
+def save_matches(records,used,source,write):
+    # Only the RPC's affected-row count proves a write. A timed-out request
+    # may already have committed, so never replay it here.
+    approved=reserve(records,used)
+    matched=len({r['id'] for r in records})
+    stored=unknown=0
+    for n in range(0,len(approved),100):
+        batch=approved[n:n+100]
+        try:
+            count=write('rpc/attach_news_articles',body={'items':batch})
+            if type(count) is not int or not 0<=count<=len(batch):
+                raise ValueError('Invalid affected-row count')
+            stored+=count
+        except Exception as exc:
+            unknown+=len(batch)
+            print('::warning::Historical link write unconfirmed:',type(exc).__name__)
+    print('Historical links',source,'matched',matched,'approved',len(approved),
+          'stored',stored,'unchanged',len(approved)-stored-unknown,'unconfirmed',unknown,flush=True)
+    return stored,unknown
 
 def pending():
     rows=[]
@@ -58,7 +96,7 @@ def match(item,idx):
     title=clean_text(item.findtext('title',''))
     desc=clean_text(item.findtext('description',''))
     row=idx.get(('【防犯ニュース】'+title[:36],desc))
-    if not row or len(desc)>=160:return
+    if not row or not title or not desc or len(desc)>=160:return
     try:delta=(date.fromisoformat(row['created_at'][:10])-parsedate_to_datetime(item.findtext('pubDate')).date()).days
     except Exception:return
     if -1<=delta<=15:return dict(id=row['id'],title=row['title'],summary=row['comment'],url=url)
@@ -75,23 +113,30 @@ def date_queries(rows):
         for term in terms:
             yield term+' after:'+str(day-timedelta(days=1))+' before:'+str(day+timedelta(days=1))
 
-def local_queries(rows,regional=False):
+def local_queries(rows,regional=False,windowed=False):
     # Use only municipality names and incident types from published reports.
     # No street names, device locations or personal information enter the query.
     areas=Counter()
     for row in rows:
         lead=re.match(r'^[（(]([^）)]+)[）)]\s*(.*)',row['comment'])
         if not lead:continue
-        p=next((p for p in prefs if lead[1] in (p,p.rstrip('都府県'))),None)
+        p=next((p for p in prefs if lead[1] in (p,p if p=='北海道' else p[:-1])),None)
         if not p:continue
         city=next((c for c in cities[p] if lead[2].startswith(c)),None)
         if not city and not regional:continue
-        kind=re.search('つきまとい|声かけ|露出|盗撮|痴漢|不審車両|不審者|強盗',lead[2])
-        if kind:areas[(p,'' if regional else city,kind[0])]+=1
-    for (pref,city,kind),count in areas.most_common():
+        kind=re.search('つきまとい|声かけ|露出|盗撮|痴漢|不審車両|不審者|強盗|公然わいせつ',lead[2])
+        bucket=date.fromisoformat(row['created_at'][:10]).toordinal()//7 if windowed else None
+        if kind:areas[(p,'' if regional else city,kind[0],bucket)]+=1
+    for (pref,city,kind,bucket),count in areas.most_common():
         if not city:city=pref
         elif len(city)<3:city=pref+' '+city
-        yield city+' '+kind
+        query=city+' '+kind
+        if windowed:
+            # Search the full accepted date range for this week's records so
+            # recent reports don't crowd out older links in capped results.
+            first=date.fromordinal(max(1,bucket*7))
+            query+=' after:'+str(first-timedelta(days=16))+' before:'+str(first+timedelta(days=8))
+        yield query
 
 def rotate(values,offset):
     if not values:return []
@@ -120,6 +165,7 @@ def combine_local(queries):
 
 def plan(rows,limit,step):
     local=list(local_queries(rows))
+    windows=list(local_queries(rows,windowed=True))
     days=list(date_queries(rows))
     regions=list(local_queries(rows,True))
     grouped=list(prefecture_windows(rows))
@@ -129,31 +175,32 @@ def plan(rows,limit,step):
         batch=max(0,int(os.environ.get('GITHUB_RUN_NUMBER','17'))-17)
         single=rotate(local,182+batch*12)
         print('archive window',batch,'available city groups',len(local))
-        queries=single[:12]+rotate(regions,25+batch*3)[:3]+single[12:]+grouped+days
+        queries=(single[:12]+rotate(windows,batch*2)[:2]+rotate(regions,25+batch*3)[:3]
+                 +single[12:]+grouped+days)
     else:
         cities_left=rotate(local,step*9)
         wide=rotate(regions,step*2)
         dates=rotate(days,step*2)
         # Prefer single municipalities. No raw headline or street detail is sent.
-        queries=(cities_left[:6]+wide[:2]+dates[:2]+list(combine_local(cities_left[6:9]))
+        queries=(cities_left[:6]+wide[:2]+rotate(windows,step*2)[:2]+list(combine_local(cities_left[6:9]))
                  +rotate(grouped,step)[:1]+cities_left+wide+dates+grouped)
     return list(dict.fromkeys(queries))[:limit]
 
 def run():
     rows=pending()
     if not rows:return
-    rows.sort(key=lambda r:r['created_at'],reverse=True)
-    counts=Counter((r['title'],r['comment']) for r in rows)
-    idx={(r['title'],r['comment']):r for r in rows if counts[(r['title'],r['comment'])]==1}
-    print('pending',len(rows),flush=True)
+    idx=recovery_index(rows)
+    print('pending',len(rows),'eligible',len(idx),flush=True)
+    if not idx:return
     used=used_urls()
-    done=set()
-    calls=errors=stored=0
+    found=[]
+    calls=errors=0
     start=time.monotonic()
     # Visit oldest and newest regions without bias. No retries after rate limiting.
     limit=max(0,min(36,int(os.getenv("NEWS_LOOKUPS","36"))))
     step=int(time.time()//21600)
-    for q in plan(rows,limit,step):
+    eligible=sorted(idx.values(),key=lambda r:r['created_at'],reverse=True)
+    for q in plan(eligible,limit,step):
         if time.monotonic()-start>(190 if limit<=12 else 450):break
         items=fetch(q)
         calls+=1
@@ -164,15 +211,12 @@ def run():
             errors+=1
             if errors>=6:break
             continue
-        found={}
         for item in items:
             rec=match(item,idx)
-            if rec and rec['id'] not in done:found[rec['id']]=rec
-        approved=reserve(list(found.values()),used)
-        if approved:
-            stored+=int(api('rpc/attach_news_articles',body={'items':approved}))
-            done.update(v['id'] for v in approved)
-        if calls%10==0:print("feeds",calls,"matched",len(done),flush=True)
+            if rec:found.append(rec)
+        if calls%10==0:print("feeds",calls,"hits",len(found),flush=True)
     if errors:print('::warning::Archive lookups failed:',errors)
-    print('feeds',calls,'errors',errors,'matched',len(done),'stored',stored,flush=True)
+    print('feeds',calls,'errors',errors,flush=True)
+    _,unknown=save_matches(found,used,'archive',api)
+    if unknown:raise RuntimeError('Archive link write unconfirmed')
 if __name__=='__main__':run()
