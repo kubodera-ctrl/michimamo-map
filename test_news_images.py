@@ -186,3 +186,13 @@ with redirect_stdout(output):
 assert calls==[100,2]
 assert 'matched 103 approved 102 stored 97 unchanged 3 unconfirmed 2' in output.getvalue()
 print('Archive unique matching, bounded windows, RPC totals and no retry PASS')
+linked = dict(without, article_url=base_url)
+both = dict(with_photo, article_url=base_url)
+for pair in ([linked, with_photo], [with_photo, linked]):
+    assert deduplicate_news(pair) == [both]
+assert 'image_url' not in linked and 'article_url' not in with_photo
+assert deduplicate_news([linked, dict(both, article_url=base_url.replace('AAA','BBB'))]) == [linked]
+assert deduplicate_news([without, dict(linked, address='別地域')]) == [without]
+other = dict(linked, title="別記事")
+assert deduplicate_news([other, without, linked]) == [other, without]
+print("Link and image preservation PASS")
