@@ -140,3 +140,7 @@ assert reserve([one,{'id':2,'url':'taken'}],existing)==[one]
 assert reserve([{'id':3,'url':'alpha'}],existing)==[]
 assert reserve([{'id':4,'url':'beta'},{'id':5,'url':'beta'}],existing)==[]
 print('Archive URL collision checks PASS')
+from recover_links import combine_local
+sample=['新宿区 露出','中央区 声かけ','大田区 盗撮','大阪市 露出']
+assert list(combine_local(sample))==['(新宿区 露出) OR (中央区 声かけ) OR (大田区 盗撮)','大阪市 露出']
+assert list(combine_local([]))==[]

@@ -124,6 +124,13 @@ def prefecture_windows(rows):
         yield (label+" (声かけ OR 露出 OR つきまとい OR 盗撮 OR 不審車両 OR 不審者)"
                +" after:"+str(d-timedelta(days=2))+" before:"+str(d+timedelta(days=11)))
 
+def combine_local(queries):
+    # Combine three municipality / event searches per request. Match each item
+    # against the original unabridged text and provider after retrieval.
+    for i in range(0,len(queries),3):
+        terms=queries[i:i+3]
+        yield ' OR '.join('('+q+')' for q in terms) if len(terms)>1 else terms[0]
+
 def plan(rows,limit,step):
     local=list(local_queries(rows))
     days=list(date_queries(rows))
@@ -131,9 +138,9 @@ def plan(rows,limit,step):
     regions=list(local_queries(rows,True))
     grouped=list(prefecture_windows(rows))
     if limit>12:
-        queries=rotate(local,101+(step-83256)*15)+rotate(regions,step*4)+grouped+days+groups
+        queries=list(combine_local(rotate(local,116+(step-83256)*45)))+rotate(regions,step*4)+grouped+days+groups
     else:
-        cities_left=rotate(local,step*6)
+        cities_left=list(combine_local(rotate(local,step*9)))
         wide=rotate(regions,step*2)
         dates=rotate(days,step*2)
         exact=rotate(groups,step*2+37)
