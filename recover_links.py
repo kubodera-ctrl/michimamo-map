@@ -14,6 +14,23 @@ def api(table,params=None,body=None):
     if r.status_code!=200:raise RuntimeError('News API '+str(r.status_code))
     return r.json()
 
+def used_urls():
+    urls=set()
+    last=0
+    while True:
+        part=api('spots',dict(select='id,article_url',category='eq.official',
+                   article_url='not.is.null',order='id.asc',limit=500,id='gt.'+str(last)))
+        if not part:return urls
+        last=part[-1]['id']
+        urls.update(row['article_url'] for row in part)
+
+def reserve(records,used):
+    # Never reassign an existing publisher link to another headline.
+    seen=Counter(r['url'] for r in records)
+    accepted=[r for r in records if r['url'] not in used and seen[r['url']]==1]
+    used.update(r['url'] for r in accepted)
+    return accepted
+
 def pending():
     rows=[]
     while True:
@@ -95,7 +112,8 @@ def plan(rows,limit,step):
     days=list(date_queries(rows))
     groups=list(batch_queries(rows,6 if limit>12 else 8))
     if limit>12:
-        queries=local+rotate(days,step*6)+groups
+        # Cover high-frequency localities then move deeper into the backlog.
+        queries=local[:12]+rotate(local[12:],(step*24)%max(1,min(144,len(local)-12)))+rotate(days,step*6)+groups
     else:
         # Four searches of each kind every six hours, avoiding repeated top dates.
         sets=[rotate(local,step*4),rotate(days,step*4),rotate(groups,step*4+37)]
@@ -108,6 +126,7 @@ def run():
     rows.sort(key=lambda r:r['created_at'],reverse=True)
     idx={(r['title'],r['comment']):r for r in rows}
     print('pending',len(rows),flush=True)
+    used=used_urls()
     done=set()
     calls=errors=stored=0
     start=time.monotonic()
@@ -129,9 +148,10 @@ def run():
         for item in items:
             rec=match(item,idx)
             if rec and rec['id'] not in done:found[rec['id']]=rec
-        if found:
-            stored+=int(api('rpc/attach_news_articles',body={'items':list(found.values())}))
-            done.update(found)
+        approved=reserve(list(found.values()),used)
+        if approved:
+            stored+=int(api('rpc/attach_news_articles',body={'items':approved}))
+            done.update(v['id'] for v in approved)
         if calls%10==0:print("feeds",calls,"matched",len(done),flush=True)
     print('feeds',calls,'errors',errors,'matched',len(done),'stored',stored,flush=True)
 if __name__=='__main__':run()

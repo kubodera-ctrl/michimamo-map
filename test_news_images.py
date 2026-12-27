@@ -133,3 +133,10 @@ candidate.find('pubDate').text='Sat, 19 Dec 2026 01:00:00 GMT'
 candidate.find('description').text+=' 他社'
 assert match(candidate,idx) is None
 print('Local recovery privacy, budget and exact date/provider check PASS')
+from recover_links import reserve
+existing={'taken'}
+one={'id':1,'url':'alpha'}
+assert reserve([one,{'id':2,'url':'taken'}],existing)==[one]
+assert reserve([{'id':3,'url':'alpha'}],existing)==[]
+assert reserve([{'id':4,'url':'beta'},{'id':5,'url':'beta'}],existing)==[]
+print('Archive URL collision checks PASS')

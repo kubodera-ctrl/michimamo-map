@@ -313,7 +313,8 @@ def backfill_news_image(supabase, spot: dict, rows: list[dict]) -> bool:
 def main() -> None:
     supabase = get_supabase()
     cleanup_old_official_spots(supabase)
-    from recover_links import pending, match, api
+    from recover_links import pending, match, api, used_urls, reserve
+    used=used_urls()
     try:
         missing={(r['title'],r['comment']):r for r in pending()}
     except Exception:
@@ -326,7 +327,7 @@ def main() -> None:
             if candidate:
                 recovered[candidate['id']]=candidate
     raw_spots = fetch_safety_news(inspect_feed if missing else None)
-    values=list(recovered.values())
+    values=reserve(list(recovered.values()),used)
     for n in range(0,len(values),100):
         try:
             api('rpc/attach_news_articles',body={'items':values[n:n+100]})
@@ -340,11 +341,12 @@ def main() -> None:
         existing = supabase.table("spots").select(columns).eq("title", spot["title"]).limit(2).execute()
         if existing.data:
             try:
-                if len(existing.data)==1 and spot.get("article_url"):
+                if len(existing.data)==1 and spot.get("article_url") and spot["article_url"] not in used:
                     row=existing.data[0]
                     if (not row.get("article_url") and row.get("comment")==spot["comment"]
                         and datetime.fromisoformat(row["created_at"].replace("Z","+00:00")) > datetime.now(timezone.utc)-timedelta(days=14)):
                         supabase.rpc("attach_news_articles", {"items":[dict(id=row["id"],title=spot["title"],summary=spot["comment"],url=spot["article_url"])]}).execute()
+                    if spot.get("article_url"):used.add(spot["article_url"])
                 location=lookup(spot["title"],spot["address"])
                 if location and len(existing.data)==1 and existing.data[0].get("address")==location[0]:
                     spot["address"]=location[0]
@@ -363,7 +365,10 @@ def main() -> None:
             continue
         spot["lat"], spot["lng"] = lat, lng
         try:
+            if spot.get("article_url") in used:
+                continue
             supabase.table("spots").insert(spot).execute()
+            if spot.get("article_url"):used.add(spot["article_url"])
             added_count += 1
             image_count += int(bool(spot.get("image_url")))
             print(f"✅ 登録成功: {spot['title'][:30]} ({spot['address']})")
