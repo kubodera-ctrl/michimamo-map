@@ -111,32 +111,33 @@ def rotate(values,offset):
     k=offset%len(values)
     return values[k:]+values[:k]
 
-def archive_windows(rows):
-    # Search only a public provider and subject by date. Never send user locations.
-    buckets=Counter()
-    for r in rows:
-        if not re.match(r"^[（(][^）)]+[）)]",r["comment"]) or "メニュー" not in r["comment"]:continue
-        day=date.fromisoformat(r["created_at"][:10])
-        buckets[day.toordinal()//2]+=1
-    for n,_ in buckets.most_common():
-        start=date.fromordinal(n*2)
-        yield ("site:topics.smt.docomo.ne.jp (声かけ OR つきまとい OR 露出 OR 盗撮 OR 不審者 OR 不審車両) "
-               "after:"+str(start-timedelta(days=1))+" before:"+str(start+timedelta(days=2)))
+def prefecture_windows(rows):
+    # Group high-volume archives without disclosing exact addresses or names.
+    periods=Counter()
+    labels={p if p=="北海道" else p[:-1] for p in prefs}
+    for row in rows:
+        m=re.match(r"^[（(]([^）)]+)[）)]",row["comment"])
+        if m and m[1] in labels:
+            periods[(m[1],date.fromisoformat(row["created_at"][:10]).toordinal()//10)]+=1
+    for (label,bucket),_ in periods.most_common():
+        d=date.fromordinal(bucket*10)
+        yield (label+" (声かけ OR 露出 OR つきまとい OR 盗撮 OR 不審車両 OR 不審者)"
+               +" after:"+str(d-timedelta(days=2))+" before:"+str(d+timedelta(days=11)))
 
 def plan(rows,limit,step):
     local=list(local_queries(rows))
     days=list(date_queries(rows))
     groups=list(batch_queries(rows,6 if limit>12 else 8))
     regions=list(local_queries(rows,True))
-    windows=list(archive_windows(rows))
+    grouped=list(prefecture_windows(rows))
     if limit>12:
-        queries=windows[:18]+regions[10:16]+local[86:98]+local+days+groups
+        queries=grouped[:15]+regions[16:22]+local[86:98]+local+days+groups
     else:
         cities_left=rotate(local,step*6)
         wide=rotate(regions,step*2)
         dates=rotate(days,step*2)
         exact=rotate(groups,step*2+37)
-        queries=rotate(windows,step*2)[:2]+cities_left[:4]+wide[:2]+dates[:2]+exact[:2]+cities_left+wide+dates+exact
+        queries=rotate(grouped,step*3)[:3]+cities_left[:3]+wide[:2]+dates[:2]+exact[:2]+cities_left+wide+dates+exact
     return list(dict.fromkeys(queries))[:limit]
 
 def run():
@@ -152,9 +153,7 @@ def run():
     # Visit oldest and newest regions without bias. No retries after rate limiting.
     limit=max(0,min(36,int(os.getenv("NEWS_LOOKUPS","36"))))
     step=int(time.time()//21600)
-    dry=0
     for q in plan(rows,limit,step):
-        if dry>=3 and q.startswith("site:"):continue
         if time.monotonic()-start>(190 if limit<=12 else 450):break
         items=fetch(q)
         calls+=1
@@ -169,8 +168,6 @@ def run():
         for item in items:
             rec=match(item,idx)
             if rec and rec['id'] not in done:found[rec['id']]=rec
-        if q.startswith("site:"):
-            dry=0 if found else dry+1
         approved=reserve(list(found.values()),used)
         if approved:
             stored+=int(api('rpc/attach_news_articles',body={'items':approved}))

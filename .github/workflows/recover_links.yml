@@ -19,5 +19,5 @@ jobs:
       - run: python3 test_news_images.py
       - run: python3 recover_links.py
         env:
-          NEWS_LOOKUPS: '24'
+          NEWS_LOOKUPS: '15'
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
