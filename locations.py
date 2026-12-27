@@ -59,6 +59,10 @@ def lookup(title,address):
             if not (parent.endswith('市') and child.startswith(parent) and child.endswith('区')):
                 return None
         elif town and other_town and town!=other_town:
-            return None
+            # A bare town and its numbered district are compatible, but
+            # two distinct numbered districts must not be collapsed.
+            parent,child=sorted((town,other_town),key=len)
+            if not child.startswith(parent) or not re.fullmatch(r'[一二三四五六七八九十]+丁目',child[len(parent):]):
+                return None
     # Preserve headline precision. A finer address never sharpens the result.
     return city+(town or ''),point
