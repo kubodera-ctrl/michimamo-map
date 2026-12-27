@@ -15,14 +15,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - run: python3 -m pip install requests supabase
+      - run: python3 -m pip install requests
       - run: python3 test_news_images.py
-      - run: python3 fetch_police_data.py
-        id: collect
-        env:
-          NEWS_KEEP_HISTORY: '1'
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       - run: python3 recover_links.py
-        if: success() && steps.collect.outputs.limited != 'true' 
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

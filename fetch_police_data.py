@@ -310,10 +310,34 @@ def backfill_news_image(supabase, spot: dict, rows: list[dict]) -> bool:
     return len(result.data or []) == 1
 
 
+def db_time(value):
+    # PostgreSQL omits trailing fractional zeroes. Python 3.10 needs 3 or 6 digits.
+    value = re.sub(r"\.(\d{1,6})(?=Z|[+-]|$)", lambda m: "."+m[1].ljust(6, "0"), value)
+    return datetime.fromisoformat(value.replace("Z","+00:00"))
+
+COLUMNS="id,title,comment,address,category,created_by,is_hidden,image_url,article_url,created_at"
+
+def known_news(raw_spots,api):
+    import json
+    titles=list(dict.fromkeys(s["title"] for s in raw_spots))
+    hits={}
+    for i in range(0,len(titles),12):
+        chunk=titles[i:i+12]
+        clause="in.("+",".join(json.dumps(t,ensure_ascii=False) for t in chunk)+")"
+        try:
+            rows=api("spots",dict(select=COLUMNS,category="eq.official",created_by="is.null",title=clause,limit=1000))
+        except Exception:
+            print("Batch lookup failed; using single lookups")
+            break
+        if len(rows)>=1000:continue
+        for row in rows:
+            if row["title"] in chunk:
+                hits.setdefault(row["title"],[]).append(row)
+    return hits
+
 def main() -> None:
     supabase = get_supabase()
-    if os.getenv("NEWS_KEEP_HISTORY")!="1":
-        cleanup_old_official_spots(supabase)
+    cleanup_old_official_spots(supabase)
     from recover_links import pending, match, api, used_urls, reserve
     used=used_urls()
     try:
@@ -337,21 +361,25 @@ def main() -> None:
     print("Historical link matches in regular RSS:",len(values))
     print(f"🔍 合計 {len(raw_spots)} 件の事案を抽出。座標変換を開始します...")
     added_count = image_count = backfilled_count = insert_errors = 0
+    hits=known_news(raw_spots,api)
+    print("Cached existing report titles:",len(hits))
     for spot in raw_spots:
-        columns = "id,title,comment,address,category,created_by,is_hidden,image_url,article_url,created_at"
-        existing = supabase.table("spots").select(columns).eq("title", spot["title"]).limit(2).execute()
-        if existing.data:
+        # Confirm every miss before inserting, including user posts and concurrent updates.
+        existing=hits.get(spot["title"])
+        if not existing:
+            existing=supabase.table("spots").select(COLUMNS).eq("title",spot["title"]).limit(2).execute().data
+        if existing:
             try:
-                if len(existing.data)==1 and spot.get("article_url") and spot["article_url"] not in used:
-                    row=existing.data[0]
+                if len(existing)==1 and spot.get("article_url") and spot["article_url"] not in used:
+                    row=existing[0]
                     if (not row.get("article_url") and row.get("comment")==spot["comment"]
-                        and datetime.fromisoformat(row["created_at"].replace("Z","+00:00")) > datetime.now(timezone.utc)-timedelta(days=14)):
+                        and db_time(row["created_at"]) > datetime.now(timezone.utc)-timedelta(days=14)):
                         supabase.rpc("attach_news_articles", {"items":[dict(id=row["id"],title=spot["title"],summary=spot["comment"],url=spot["article_url"])]}).execute()
                     if spot.get("article_url"):used.add(spot["article_url"])
                 location=lookup(spot["title"],spot["address"])
-                if location and len(existing.data)==1 and existing.data[0].get("address")==location[0]:
+                if location and len(existing)==1 and existing[0].get("address")==location[0]:
                     spot["address"]=location[0]
-                backfilled_count += int(backfill_news_image(supabase, spot, existing.data))
+                backfilled_count += int(backfill_news_image(supabase, spot, existing))
             except Exception as exc:
                 insert_errors += 1
                 print(f"記事情報の追記失敗: {type(exc).__name__}")
