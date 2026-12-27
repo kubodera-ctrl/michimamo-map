@@ -84,6 +84,27 @@ def limited(r):
   size+=len(b)
   if size>2000000:raise ValueError('size')
   yield b
+def press_reports():
+ # Only individually reviewed originals. No generic OG or thumbnail reuse.
+ import hashlib
+ now=datetime.now(timezone.utc)
+ reviews=json.loads(Path(__file__).with_name('press.json').read_text())
+ for entry in reviews:
+  row=dict(entry)
+  asset=row.pop('asset')
+  digest=row.pop('digest')
+  if not now-timedelta(days=60)<datetime.fromisoformat(row['published_at'])<=now:continue
+  if not re.fullmatch(r'https://(?:www\.thr\.mlit\.go\.jp/sakata/community/press/tsukiyama/lib/tsukiyama_news[0-9]+\.pdf|www\.mod\.go\.jp/asdf/nadmg/second/third/image8/9\.png)',asset):continue
+  try:
+   if '--fixture' in sys.argv:continue
+   with requests.get(asset,stream=True,timeout=(5,12),allow_redirects=False) as r:
+    if r.status_code!=200 or hashlib.sha256(b''.join(limited(r))).hexdigest()!=digest:
+     print('::warning::Review changed press source',asset)
+     continue
+   yield row
+  except (requests.RequestException,ValueError):
+   print('::warning::Press source unavailable',asset)
+
 def main():
  with concurrent.futures.ThreadPoolExecutor(4) as pool:
   batches=list(pool.map(read,SOURCES.items()))
@@ -101,6 +122,9 @@ def main():
  print('feeds',len(batches)-batches.count(None),'of',len(batches),'links',len(rows),'sources',len({r['source_name'] for r in rows.values()}))
  print('published regions in batch',len({r['prefecture'] for r in rows.values()}))
  print('regions with no qualifying releases',sorted(configured-{r['prefecture'] for r in rows.values()}))
+ reviewed=list(press_reports())
+ print('Reviewed press photos verified',len(reviewed))
+ for report in reviewed:rows[report['source_url']]=report
  if not rows:raise RuntimeError('No usable agency links')
  if '--fixture' in sys.argv:Path('/tmp/bulletins.json').write_text(json.dumps(list(rows.values()),ensure_ascii=False))
  elif '--write' in sys.argv:print('stored',api('rpc/import_regional_bulletins',body={'items':list(rows.values())}))
