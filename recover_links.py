@@ -131,29 +131,22 @@ def combine_local(queries):
         terms=queries[i:i+3]
         yield ' OR '.join('('+q+')' for q in terms) if len(terms)>1 else terms[0]
 
-def provider_windows(rows):
-    # Search the public index only. No publisher page fetch and no address in queries.
-    dates=Counter(date.fromisoformat(row['created_at'][:10]) for row in rows
-                  if row['comment'].endswith('ｄメニューニュース'))
-    for d,_ in dates.most_common():
-        yield ('site:topics.smt.docomo.ne.jp (声かけ OR 露出 OR つきまとい OR 盗撮 OR 痴漢 OR 不審車両)'
-               +' after:'+str(d-timedelta(days=2))+' before:'+str(d+timedelta(days=1)))
-
 def plan(rows,limit,step):
     local=list(local_queries(rows))
     days=list(date_queries(rows))
     groups=list(batch_queries(rows,6 if limit>12 else 8))
     regions=list(local_queries(rows,True))
     grouped=list(prefecture_windows(rows))
-    domains=rotate(list(provider_windows(rows)),(step-83256)*2)
     if limit>12:
-        queries=domains[:12]+list(combine_local(rotate(local,161+(step-83256)*45)))+rotate(regions,step*4)+grouped+days+groups
+        # Include single-city queries as combined queries can exclude smaller outlets.
+        single=rotate(local,170+(step-83256)*15)
+        queries=single[:12]+rotate(regions,22+step*3)[:3]+single[12:]+grouped+days+groups
     else:
-        cities_left=list(combine_local(rotate(local,step*9)))
+        cities_left=rotate(local,step*9)
         wide=rotate(regions,step*2)
         dates=rotate(days,step*2)
         exact=rotate(groups,step*2+37)
-        queries=rotate(grouped,step*3)[:3]+cities_left[:3]+wide[:2]+dates[:2]+domains[:2]+exact[:2]+cities_left+wide+dates+exact
+        queries=rotate(grouped,step*3)[:3]+cities_left[:3]+wide[:2]+dates[:2]+list(combine_local(cities_left[3:9]))+exact[:2]+cities_left+wide+dates+exact
     return list(dict.fromkeys(queries))[:limit]
 
 def run():
