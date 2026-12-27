@@ -84,17 +84,52 @@ def limited(r):
   size+=len(b)
   if size>2000000:raise ValueError('size')
   yield b
+# Only collect review candidates from the fixed issuer indexes. Never infer
+# photo permissions from a link, or follow a URL supplied by the remote page.
+PRESS_INDEXES={'tsukiyama':('tsukiyama_news',128),'tsurukoku':('ti_',191),'sakakokuline':('sakakokuline',109)}
+PRESS_HOME='https://www.thr.mlit.go.jp/sakata/community/press/'
+def new_issues(section,data):
+ prefix,reviewed=PRESS_INDEXES[section]
+ issues=set()
+ for num in re.findall(rb'href=["\']lib/'+prefix.encode()+rb'([0-9]{3,4})\.pdf["\']',data):
+  if int(num)>reviewed:issues.add(num.decode())
+ return [PRESS_HOME+section+'/lib/'+prefix+n+'.pdf' for n in sorted(issues,key=int,reverse=True)[:5]]
+
+def discover_press():
+ if '--fixture' in sys.argv:return
+ for section in PRESS_INDEXES:
+  try:
+   with requests.get(PRESS_HOME+section+'/index.html',stream=True,timeout=(4,8),allow_redirects=False) as r:
+    if r.status_code==429:
+     print('::warning::Press discovery rate limited')
+     break
+    if r.status_code!=200:raise ValueError('index')
+    data=b''.join(limited(r))
+    if ('lib/'+PRESS_INDEXES[section][0]).encode() not in data:raise ValueError('format')
+    issues=new_issues(section,data)
+    print('Press review candidates',section,len(issues))
+    for link in issues:print('::notice::Photo rights review required before use',link)
+  except (requests.RequestException,ValueError):print('::warning::Press index unavailable',section)
+
 def press_reports():
  # Only individually reviewed originals. No generic OG or thumbnail reuse.
  import hashlib
  now=datetime.now(timezone.utc)
  reviews=json.loads(Path(__file__).with_name('press.json').read_text())
+ existing=set()
+ if '--write' in sys.argv:
+  try:
+   names={e['source_name'] for e in reviews}
+   existing={v['source_url'] for v in api('regional_bulletins',dict(select='source_url',source_name='in.('+','.join(json.dumps(name,ensure_ascii=False) for name in sorted(names))+')'))}
+  except (requests.RequestException,RuntimeError,ValueError,KeyError):pass
+ print('Previously published press reports',len(existing))
  for entry in reviews:
+  if entry['source_url'] in existing:continue
   row=dict(entry)
   asset=row.pop('asset')
   digest=row.pop('digest')
   if not now-timedelta(days=60)<datetime.fromisoformat(row['published_at'])<=now:continue
-  if not re.fullmatch(r'https://(?:www\.thr\.mlit\.go\.jp/sakata/community/press/tsukiyama/lib/tsukiyama_news[0-9]+\.pdf|www\.mod\.go\.jp/asdf/nadmg/second/third/image8/9\.png)',asset):continue
+  if not re.fullmatch(r'https://(?:www\.thr\.mlit\.go\.jp/sakata/community/press/(?:tsukiyama/lib/tsukiyama_news|tsurukoku/lib/ti_)[0-9]+\.pdf|www\.mod\.go\.jp/asdf/nadmg/second/third/image8/9\.png)',asset):continue
   try:
    if '--fixture' in sys.argv:continue
    with requests.get(asset,stream=True,timeout=(5,12),allow_redirects=False) as r:
@@ -122,6 +157,7 @@ def main():
  print('feeds',len(batches)-batches.count(None),'of',len(batches),'links',len(rows),'sources',len({r['source_name'] for r in rows.values()}))
  print('published regions in batch',len({r['prefecture'] for r in rows.values()}))
  print('regions with no qualifying releases',sorted(configured-{r['prefecture'] for r in rows.values()}))
+ discover_press()
  reviewed=list(press_reports())
  print('Reviewed press photos verified',len(reviewed))
  for report in reviewed:rows[report['source_url']]=report
