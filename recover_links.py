@@ -63,19 +63,6 @@ def match(item,idx):
     except Exception:return
     if -1<=delta<=15:return dict(id=row['id'],title=row['title'],summary=row['comment'],url=url)
 
-def batch_queries(rows,size):
-    for i in range(0,len(rows),size):
-        chunk=rows[i:i+size]
-        terms=[]
-        for row in chunk:
-            t=row['comment'].rsplit(' ',1)[0]
-            t=re.sub(r'^[（(][^）)]+[）)]','',t)
-            t=re.split('[０-９]+月',t)[0].strip().replace('"','')[:23]
-            if len(t)>=6:terms.append('"'+t+'"')
-        if terms:
-            ds=[date.fromisoformat(r['created_at'][:10]) for r in chunk]
-            yield '('+' OR '.join(terms)+') after:'+str(min(ds)-timedelta(days=16))+' before:'+str(max(ds)+timedelta(days=2))
-
 def date_queries(rows):
     # A single source query can bring back up to 100 items. Match the full
     # stored provider text and date as before, never infer a URL from a title.
@@ -134,7 +121,6 @@ def combine_local(queries):
 def plan(rows,limit,step):
     local=list(local_queries(rows))
     days=list(date_queries(rows))
-    groups=list(batch_queries(rows,6 if limit>12 else 8))
     regions=list(local_queries(rows,True))
     grouped=list(prefecture_windows(rows))
     if limit>12:
@@ -143,13 +129,14 @@ def plan(rows,limit,step):
         batch=max(0,int(os.environ.get('GITHUB_RUN_NUMBER','17'))-17)
         single=rotate(local,182+batch*12)
         print('archive window',batch,'available city groups',len(local))
-        queries=single[:12]+rotate(regions,25+batch*3)[:3]+single[12:]+grouped+days+groups
+        queries=single[:12]+rotate(regions,25+batch*3)[:3]+single[12:]+grouped+days
     else:
         cities_left=rotate(local,step*9)
         wide=rotate(regions,step*2)
         dates=rotate(days,step*2)
-        exact=rotate(groups,step*2+37)
-        queries=rotate(grouped,step*3)[:3]+cities_left[:3]+wide[:2]+dates[:2]+list(combine_local(cities_left[3:9]))+exact[:2]+cities_left+wide+dates+exact
+        # Prefer single municipalities. No raw headline or street detail is sent.
+        queries=(cities_left[:6]+wide[:2]+dates[:2]+list(combine_local(cities_left[6:9]))
+                 +rotate(grouped,step)[:1]+cities_left+wide+dates+grouped)
     return list(dict.fromkeys(queries))[:limit]
 
 def run():
