@@ -85,7 +85,7 @@ def date_queries(rows):
         for term in terms:
             yield term+' after:'+str(day-timedelta(days=1))+' before:'+str(day+timedelta(days=1))
 
-def local_queries(rows):
+def local_queries(rows,regional=False):
     # Use only municipality names and incident types from published reports.
     # No street names, device locations or personal information enter the query.
     areas=Counter()
@@ -95,11 +95,12 @@ def local_queries(rows):
         p=next((p for p in prefs if lead[1] in (p,p.rstrip('都府県'))),None)
         if not p:continue
         city=next((c for c in cities[p] if lead[2].startswith(c)),None)
-        if not city:continue
+        if not city and not regional:continue
         kind=re.search('つきまとい|声かけ|露出|盗撮|痴漢|不審車両|不審者|強盗',lead[2])
-        if kind:areas[(p,city,kind[0])]+=1
+        if kind:areas[(p,'' if regional else city,kind[0])]+=1
     for (pref,city,kind),count in areas.most_common():
-        if len(city)<3:city=pref+' '+city
+        if not city:city=pref
+        elif len(city)<3:city=pref+' '+city
         yield city+' '+kind
 
 def rotate(values,offset):
@@ -111,13 +112,15 @@ def plan(rows,limit,step):
     local=list(local_queries(rows))
     days=list(date_queries(rows))
     groups=list(batch_queries(rows,6 if limit>12 else 8))
+    regions=list(local_queries(rows,True))
     if limit>12:
-        # Cover high-frequency localities then move deeper into the backlog.
-        queries=local[:12]+rotate(local[12:],(step*24)%max(1,min(144,len(local)-12)))+rotate(days,step*6)+groups
+        queries=regions[:10]+local[60:86]+local+days+groups
     else:
-        # Four searches of each kind every six hours, avoiding repeated top dates.
-        sets=[rotate(local,step*4),rotate(days,step*4),rotate(groups,step*4+37)]
-        queries=[q[i] for i in range(limit) for q in sets if i<len(q)]
+        cities_left=rotate(local,step*6)
+        wide=rotate(regions,step*2)
+        dates=rotate(days,step*2)
+        exact=rotate(groups,step*2+37)
+        queries=cities_left[:6]+wide[:2]+dates[:2]+exact[:2]+cities_left+wide+dates+exact
     return list(dict.fromkeys(queries))[:limit]
 
 def run():

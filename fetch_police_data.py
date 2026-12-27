@@ -28,7 +28,7 @@ def get_supabase():
 
 def cleanup_old_official_spots(supabase) -> None:
     cutoff = (datetime.now(timezone.utc) - timedelta(days=60)).isoformat()
-    supabase.table("spots").delete().in_("category", ["official"]).lt("created_at", cutoff).execute()
+    supabase.table("spots").delete().is_("created_by","null").in_("category", ["official"]).lt("created_at", cutoff).execute()
     print("🧹 古い公的情報をクリーンアップしました。")
 
 
@@ -312,7 +312,8 @@ def backfill_news_image(supabase, spot: dict, rows: list[dict]) -> bool:
 
 def main() -> None:
     supabase = get_supabase()
-    cleanup_old_official_spots(supabase)
+    if os.getenv("NEWS_KEEP_HISTORY")!="1":
+        cleanup_old_official_spots(supabase)
     from recover_links import pending, match, api, used_urls, reserve
     used=used_urls()
     try:
