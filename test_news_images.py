@@ -196,3 +196,24 @@ assert deduplicate_news([without, dict(linked, address='別地域')]) == [withou
 other = dict(linked, title="別記事")
 assert deduplicate_news([other, without, linked]) == [other, without]
 print("Link and image preservation PASS")
+
+import tempfile
+from unittest.mock import patch
+import requests
+import fetch_police_data as collector
+for status, wait in [(429, None), (503, "120"), (503, "Wed, 21 Oct 2037 07:28:00 GMT")]:
+    blocked = requests.Response()
+    blocked.status_code = status
+    if wait:
+        blocked.headers["Retry-After"] = wait
+    ok = requests.Response()
+    ok.status_code = 200
+    ok._content = b"<rss/>"
+    with tempfile.NamedTemporaryFile() as output_file, patch.dict(collector.os.environ, GITHUB_OUTPUT=output_file.name), \
+         patch.object(collector, "build_search_lanes", return_value=[dict(query="test", limit=1)]*3), \
+         patch.object(collector, "parse_rss", return_value=[linked]), patch.object(collector.time, "sleep"), \
+         patch("requests.get", side_effect=[ok, blocked]) as request:
+        assert collector.fetch_safety_news() == [linked]
+        assert request.call_count == 2 and not collector.intake_healthy
+        assert output_file.read() == b"limited=true\n"
+print("RSS backoff and partial results PASS")
