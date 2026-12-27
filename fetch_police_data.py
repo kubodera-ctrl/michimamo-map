@@ -241,18 +241,26 @@ def deduplicate_news(fetched: list[dict]) -> list[dict]:
     for spot in fetched:
         key = re.sub(r"\s+", "", spot["title"])
         url=spot.get("article_url")
-        if url and url in seen_urls and key not in positions:continue
-        if url:seen_urls.add(url)
         if key not in positions:
+            if url and url in seen_urls:
+                continue
+            if url:
+                seen_urls.add(url)
             positions[key] = len(unique)
             unique.append(spot)
             continue
         i = positions[key]
         first = unique[i]
-        if (spot.get("image_url") and not first.get("image_url")
-                and all(first.get(k) == spot.get(k)
-                        for k in ("title", "comment", "address", "category"))):
-            unique[i] = spot
+        if any(first.get(k) != spot.get(k)
+               for k in ("title", "comment", "address", "category")):
+            continue
+        if url and url != first.get("article_url"):
+            if first.get("article_url") or url in seen_urls:
+                continue
+            seen_urls.add(url)
+            first = unique[i] = dict(first, article_url=url)
+        if spot.get("image_url") and not first.get("image_url"):
+            unique[i] = dict(first, image_url=spot["image_url"])
     return unique
 
 
