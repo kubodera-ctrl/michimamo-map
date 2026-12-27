@@ -139,8 +139,11 @@ def plan(rows,limit,step):
     grouped=list(prefecture_windows(rows))
     if limit>12:
         # Include single-city queries as combined queries can exclude smaller outlets.
-        single=rotate(local,170+(step-83256)*15)
-        queries=single[:12]+rotate(regions,22+step*3)[:3]+single[12:]+grouped+days+groups
+        # Run 16 was the last fixed window. A workflow rerun retains the same number.
+        batch=max(0,int(os.environ.get('GITHUB_RUN_NUMBER','17'))-17)
+        single=rotate(local,182+batch*12)
+        print('archive window',batch,'available city groups',len(local))
+        queries=single[:12]+rotate(regions,25+batch*3)[:3]+single[12:]+grouped+days+groups
     else:
         cities_left=rotate(local,step*9)
         wide=rotate(regions,step*2)
