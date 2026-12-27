@@ -281,9 +281,14 @@ def fetch_safety_news(archive=None) -> list[dict]:
             fetched.extend(parse_rss(xml, lane["limit"], "【防犯ニュース】", archive=archive))
             successful_sources += 1
         except Exception as exc:
-            if getattr(getattr(exc,'response',None),'status_code',None)==429:
+            response = getattr(exc, "response", None)
+            status = getattr(response, "status_code", None)
+            retry_after = getattr(response, "headers", {}).get("Retry-After")
+            if status == 429 or (status and status >= 400 and retry_after):
                 limited=True
-                print('Source rate limit; defer additional queries')
+                print(f"::warning::RSS HTTP {status}; stop this source for the run. "
+                      f"Completed {successful_sources}, failed {len(failures)}, "
+                      f"deferred {len(lanes)-n} including current lane.")
                 if os.getenv("GITHUB_OUTPUT"):
                     with open(os.environ["GITHUB_OUTPUT"],"a") as out:
                         out.write("limited=true\n")
@@ -301,6 +306,7 @@ def fetch_safety_news(archive=None) -> list[dict]:
         raise RuntimeError("No candidates across all feeds; preserving history")
     intake_healthy=not limited and not failures
     unique = deduplicate_news(fetched)
+    print(f"RSS links before insert: {sum(bool(x.get('article_url')) for x in unique)}/{len(unique)}")
     print(f"掲載可能画像付きRSS記事: {sum(bool(x.get('image_url')) for x in unique)} / {len(unique)}")
     return unique
 
