@@ -206,9 +206,16 @@ def parse_rss(xml: str, limit: int, prefix: str, now: datetime | None = None) ->
 def fetch_rss(url: str, params: dict | None = None) -> str:
     import requests
 
-    response = requests.get(url, params=params, headers=HEADERS, timeout=20)
-    response.raise_for_status()
-    return response.text
+    # At most one retry per transient outage, never retry 429 or a rejected request.
+    for attempt in range(2):
+        try:
+            response = requests.get(url, params=params, headers=HEADERS, timeout=(4,12))
+            if attempt or response.status_code not in (502,503,504) or response.headers.get("Retry-After"):
+                response.raise_for_status()
+                return response.text
+        except (requests.Timeout,requests.ConnectionError):
+            if attempt:raise
+        time.sleep(2)
 
 
 def build_search_lanes() -> list[dict]:
@@ -226,8 +233,12 @@ def build_search_lanes() -> list[dict]:
 def deduplicate_news(fetched: list[dict]) -> list[dict]:
     """Keep existing title dedup; retain a licensed image from an identical record."""
     unique, positions = [], {}
+    seen_urls=set()
     for spot in fetched:
         key = re.sub(r"\s+", "", spot["title"])
+        url=spot.get("article_url")
+        if url and url in seen_urls and key not in positions:continue
+        if url:seen_urls.add(url)
         if key not in positions:
             positions[key] = len(unique)
             unique.append(spot)
@@ -245,6 +256,9 @@ def fetch_safety_news(archive=None) -> list[dict]:
     fetched, failures = [], []
     successful_sources = 0
     report_count_before = len(fetched)
+    global intake_healthy
+    intake_healthy=False
+    limited=False
     for lane in build_search_lanes():
         try:
             xml = fetch_rss(GOOGLE_NEWS_RSS_URL, {"q": lane["query"], "hl": "ja", "gl": "JP", "ceid": "JP:ja"})
@@ -254,6 +268,7 @@ def fetch_safety_news(archive=None) -> list[dict]:
                 archive(parse_feed_xml(xml).findall('./channel/item'))
         except Exception as exc:
             if getattr(getattr(exc,'response',None),'status_code',None)==429:
+                limited=True
                 print('Source rate limit; defer additional queries')
                 if os.getenv("GITHUB_OUTPUT"):
                     with open(os.environ["GITHUB_OUTPUT"],"a") as out:
@@ -266,6 +281,11 @@ def fetch_safety_news(archive=None) -> list[dict]:
     print(f"📡 RSS取得成功: {successful_sources}レーン / 失敗: {len(failures)}レーン")
     if successful_sources == 0:
         raise RuntimeError("すべての防犯ニュース取得元への接続に失敗しました")
+    if limited or failures:
+        print("::warning::Partial report intake; see lane counts. Retain previous data.")
+    if not fetched:
+        raise RuntimeError("No candidates across all feeds; preserving history")
+    intake_healthy=not limited and not failures
     unique = deduplicate_news(fetched)
     print(f"掲載可能画像付きRSS記事: {sum(bool(x.get('image_url')) for x in unique)} / {len(unique)}")
     return unique
@@ -337,7 +357,6 @@ def known_news(raw_spots,api):
 
 def main() -> None:
     supabase = get_supabase()
-    cleanup_old_official_spots(supabase)
     from recover_links import pending, match, api, used_urls, reserve
     used=used_urls()
     try:
@@ -405,6 +424,9 @@ def main() -> None:
             insert_errors += 1
             print(f"❌ 登録失敗: {spot['title'][:30]}: {exc}")
     print(f"🎉 処理完了: 新規 {added_count} 件（画像付き {image_count} 件） / 既存記事の画像追記 {backfilled_count} 件 / 登録失敗 {insert_errors} 件")
+    if not insert_errors and os.getenv("GITHUB_EVENT_NAME")=="schedule" and len(raw_spots)>=20 and not os.getenv("NEWS_KEEP_HISTORY"):
+        # Expire only confirmed system-owned records after successful collection.
+        if intake_healthy:cleanup_old_official_spots(supabase)
     if insert_errors:
         raise RuntimeError(f"{insert_errors}件のデータベース登録に失敗しました")
 

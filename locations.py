@@ -27,6 +27,7 @@ def lookup(title,address):
         if len(matches)>1:return None
         if matches:
             p,c=matches[0]
+            if re.match(r'役所|役場|警察署|議会', raw[len(c):]):continue
             tail=re.sub(r'(?<![0-9])([1-9][0-9]?)丁目',kanji,unicodedata.normalize('NFKC',raw[len(c):]))
             options=towns.get(p+c,{})
             t=next((k for k in sorted(options,key=len,reverse=True) if tail.startswith(k)),None)

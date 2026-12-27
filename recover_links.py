@@ -131,7 +131,7 @@ def plan(rows,limit,step):
     regions=list(local_queries(rows,True))
     grouped=list(prefecture_windows(rows))
     if limit>12:
-        queries=grouped[:15]+regions[16:22]+local[86:98]+local+days+groups
+        queries=local[86:101]+regions[16:22]+grouped[15:]+local+days+groups
     else:
         cities_left=rotate(local,step*6)
         wide=rotate(regions,step*2)
@@ -144,7 +144,8 @@ def run():
     rows=pending()
     if not rows:return
     rows.sort(key=lambda r:r['created_at'],reverse=True)
-    idx={(r['title'],r['comment']):r for r in rows}
+    counts=Counter((r['title'],r['comment']) for r in rows)
+    idx={(r['title'],r['comment']):r for r in rows if counts[(r['title'],r['comment'])]==1}
     print('pending',len(rows),flush=True)
     used=used_urls()
     done=set()
@@ -173,5 +174,6 @@ def run():
             stored+=int(api('rpc/attach_news_articles',body={'items':approved}))
             done.update(v['id'] for v in approved)
         if calls%10==0:print("feeds",calls,"matched",len(done),flush=True)
+    if errors:print('::warning::Archive lookups failed:',errors)
     print('feeds',calls,'errors',errors,'matched',len(done),'stored',stored,flush=True)
 if __name__=='__main__':run()
