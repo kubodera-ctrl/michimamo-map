@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: [fetch_police_data.py]
   schedule:
-    - cron: '0 0,6,12,18 * * *' # 6時間ごとに実行
+    - cron: '13 0,6,12,18 * * *' # 6時間ごとに実行
   workflow_dispatch:
 
 concurrency: ${{ github.event_name == 'push' && 'check-regional-read' || 'regional-article-recovery' }}
@@ -68,11 +68,29 @@ jobs:
         run: python news_image_sources.py
         continue-on-error: true
 
+      - name: Load last scheduled RSS position
+        if: github.event_name == 'schedule'
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: .rss-position
+          key: rss-position-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: rss-position-v1-
+
       - name: Run Ultimate Scraper
         id: collect
         env:
+          NEWS_CURSOR: ${{ github.event_name == 'schedule' && '.rss-position' || '' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python fetch_police_data.py
+
+      - name: Save position after successful registration
+        if: success() && github.event_name == 'schedule'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: .rss-position
+          key: rss-position-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Recheck missing article links with a bounded source budget
         if: success() && steps.collect.outputs.limited != 'true'
