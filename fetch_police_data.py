@@ -274,6 +274,20 @@ def fetch_safety_news(archive=None) -> list[dict]:
     lanes=build_search_lanes()
     # Rotate the first lane every six hours, including runs cut short by throttling.
     start_lane=(int(time.time()//21600)*17)%max(1,len(lanes))
+    cursor = os.getenv("NEWS_CURSOR")
+    if cursor and lanes:
+        from pathlib import Path
+        path = Path(cursor)
+        try:
+            value = path.read_text(encoding="ascii").strip()
+            if re.fullmatch(r"[0-9]{1,4}", value) and int(value) < len(lanes):
+                start_lane = int(value)
+        except FileNotFoundError:
+            start_lane = min(45, len(lanes)-1)  # first unvisited lane after runs 370/371
+        except (OSError, UnicodeError):
+            print("::warning::Unreadable RSS cursor, using rotation")
+    print(f"RSS start index {start_lane}")
+    retry = []
     for n,lane in enumerate(lanes[start_lane:]+lanes[:start_lane]):
         if n:time.sleep(2.0)
         try:
@@ -285,6 +299,7 @@ def fetch_safety_news(archive=None) -> list[dict]:
             status = getattr(response, "status_code", None)
             retry_after = getattr(response, "headers", {}).get("Retry-After")
             if status == 429 or (status and status >= 400 and retry_after):
+                retry.append((start_lane+n) % len(lanes))
                 limited=True
                 print(f"::warning::RSS HTTP {status}; stop this source for the run. "
                       f"Completed {successful_sources}, failed {len(failures)}, "
@@ -293,6 +308,7 @@ def fetch_safety_news(archive=None) -> list[dict]:
                     with open(os.environ["GITHUB_OUTPUT"],"a") as out:
                         out.write("limited=true\n")
                 break
+            retry.append((start_lane+n) % len(lanes))
             failures.append(str(exc))
             print(f"⚠️ Google News取得失敗 ({lane['query'][:20]}): {exc}")
     google_news = fetched[report_count_before:]
@@ -305,6 +321,10 @@ def fetch_safety_news(archive=None) -> list[dict]:
     if not fetched:
         raise RuntimeError("No candidates across all feeds; preserving history")
     intake_healthy=not limited and not failures
+    if cursor and lanes:
+        next_lane = retry[-1] if limited else (retry[0] if retry else (start_lane+17) % len(lanes))
+        path.write_text(str(next_lane), encoding="ascii")
+        print(f"RSS next index {next_lane}")
     unique = deduplicate_news(fetched)
     print(f"RSS links before insert: {sum(bool(x.get('article_url')) for x in unique)}/{len(unique)}")
     print(f"掲載可能画像付きRSS記事: {sum(bool(x.get('image_url')) for x in unique)} / {len(unique)}")
