@@ -380,12 +380,14 @@ COLUMNS="id,title,comment,address,category,created_by,is_hidden,image_url,articl
 def known_news(raw_spots,api):
     import json
     titles=list(dict.fromkeys(s["title"] for s in raw_spots))
+    image_titles = {s["title"] for s in raw_spots if s.get("image_url")}
     hits={}
-    for i in range(0,len(titles),12):
-        chunk=titles[i:i+12]
+    for i in range(0,len(titles),16):
+        chunk=titles[i:i+16]
+        columns = COLUMNS if image_titles.intersection(chunk) else "id,title"
         clause="in.("+",".join(json.dumps(t,ensure_ascii=False) for t in chunk)+")"
         try:
-            rows=api("spots",dict(select=COLUMNS,category="eq.official",created_by="is.null",title=clause,limit=1000))
+            rows=api("spots",dict(select=columns,category="eq.official",created_by="is.null",title=clause,limit=1000))
         except Exception:
             print("Batch lookup failed; using single lookups")
             break
@@ -424,6 +426,8 @@ def main() -> None:
         if not existing:
             existing=supabase.table("spots").select(COLUMNS).eq("title",spot["title"]).limit(2).execute().data
         if existing:
+            if not spot.get("image_url"):
+                continue
             try:
                 # Links are matched once, across all feeds. A single-row
                 # fallback would bypass duplicate and publication-date checks.
