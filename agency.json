@@ -828,5 +828,70 @@
   "埼玉県",
   "埼玉県",
   "https://www.pref.saitama.lg.jp/news/news.xml"
+ ],
+ "annaka1": [
+  "安中市",
+  "群馬県",
+  "https://www.city.annaka.lg.jp/rss/10/list1.xml"
+ ],
+ "itoman3": [
+  "糸満市",
+  "沖縄県",
+  "https://www.city.itoman.lg.jp/rss/10/list3.xml"
+ ],
+ "itoman1": [
+  "糸満市",
+  "沖縄県",
+  "https://www.city.itoman.lg.jp/rss/10/list1.xml"
+ ],
+ "kameoka1": [
+  "亀岡市",
+  "京都府",
+  "https://www.city.kameoka.kyoto.jp/rss/10/list1.xml"
+ ],
+ "katsuura1": [
+  "勝浦市",
+  "千葉県",
+  "https://www.city.katsuura.lg.jp/rss/10/list1.xml"
+ ],
+ "takasaki1": [
+  "高崎市",
+  "群馬県",
+  "https://www.city.takasaki.gunma.jp/rss/10/list1.xml"
+ ],
+ "natori1": [
+  "名取市",
+  "宮城県",
+  "https://www.city.natori.miyagi.jp/rss/10/list1.xml"
+ ],
+ "hita1": [
+  "日田市",
+  "大分県",
+  "https://www.city.hita.lg.jp/rss/10/list1.xml"
+ ],
+ "hita3": [
+  "日田市",
+  "大分県",
+  "https://www.city.hita.lg.jp/rss/10/list3.xml"
+ ],
+ "mitsuke1": [
+  "見附市",
+  "新潟県",
+  "https://www.city.mitsuke.niigata.jp/rss/10/list1.xml"
+ ],
+ "uda3": [
+  "宇陀市",
+  "奈良県",
+  "https://www.city.uda.lg.jp/rss/10/list3.xml"
+ ],
+ "uda1": [
+  "宇陀市",
+  "奈良県",
+  "https://www.city.uda.lg.jp/rss/10/list1.xml"
+ ],
+ "dazaifu1": [
+  "太宰府市",
+  "福岡県",
+  "https://www.city.dazaifu.lg.jp/rss/10/list1.xml"
  ]
 }
