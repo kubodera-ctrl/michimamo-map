@@ -788,5 +788,45 @@
   "糸魚川市",
   "新潟県",
   "https://www.city.itoigawa.lg.jp/rss/10/list1.xml"
+ ],
+ "okayama_list1": [
+  "岡山県",
+  "岡山県",
+  "https://www.pref.okayama.lg.jp/rss/10/list1.xml"
+ ],
+ "okayama_list3": [
+  "岡山県",
+  "岡山県",
+  "https://www.pref.okayama.lg.jp/rss/10/list3.xml"
+ ],
+ "okayama_site-3": [
+  "岡山県",
+  "岡山県",
+  "https://www.pref.okayama.lg.jp/rss/10/site-3.xml"
+ ],
+ "hiroshima_list1": [
+  "広島県",
+  "広島県",
+  "https://www.pref.hiroshima.lg.jp/rss/10/list1.xml"
+ ],
+ "hiroshima_list3": [
+  "広島県",
+  "広島県",
+  "https://www.pref.hiroshima.lg.jp/rss/10/list3.xml"
+ ],
+ "niigata_list1": [
+  "新潟県",
+  "新潟県",
+  "https://www.pref.niigata.lg.jp/rss/10/list1.xml"
+ ],
+ "niigata_list2": [
+  "新潟県",
+  "新潟県",
+  "https://www.pref.niigata.lg.jp/rss/10/list2.xml"
+ ],
+ "saitama_news": [
+  "埼玉県",
+  "埼玉県",
+  "https://www.pref.saitama.lg.jp/news/news.xml"
  ]
 }
