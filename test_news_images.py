@@ -217,3 +217,21 @@ for status, wait in [(429, None), (503, "120"), (503, "Wed, 21 Oct 2037 07:28:00
         assert request.call_count == 2 and not collector.intake_healthy
         assert output_file.read() == b"limited=true\n"
 print("RSS backoff and partial results PASS")
+
+from pathlib import Path
+with tempfile.TemporaryDirectory() as directory:
+    marker = Path(directory) / "cursor"
+    lanes = [dict(query=str(i), limit=1) for i in range(71)]
+    with patch.dict(collector.os.environ, NEWS_CURSOR=str(marker), GITHUB_OUTPUT=""), \
+         patch.object(collector, "build_search_lanes", return_value=lanes), \
+         patch.object(collector, "parse_rss", return_value=[linked]), patch.object(collector.time, "sleep"):
+        marker.write_text("70")
+        with patch("requests.get", side_effect=[ok, blocked]) as request:
+            collector.fetch_safety_news()
+            assert request.call_args_list[0].kwargs["params"]["q"] == "70"
+            assert marker.read_text() == "0"
+        with patch("requests.get", return_value=ok) as request:
+            collector.fetch_safety_news()
+            assert request.call_args_list[0].kwargs["params"]["q"] == "0"
+            assert request.call_count == 71 and marker.read_text() == "17"
+print("RSS cursor resume and wrap PASS")
